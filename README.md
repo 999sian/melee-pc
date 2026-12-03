@@ -37,7 +37,7 @@ is GPL-3.0-or-later. Details under [License](#license).
 - Software AX audio mixer with Master, Music and SFX volume controls.
 - User `.ogg` / `.wav` tracks replace stage BGM.
 - Dolphin-compatible `.gci` memory cards and Dolphin-format HD texture packs.
-- Cheats: Unlock Everything, hazardless (Frozen) Pokémon Stadium, free pause
+- Cheats: Unlock Everything, hazardless stages (frozen Pokémon Stadium, no Whispy wind, still Fountain of Dreams platforms), Randall and Shy Guys switches for Yoshi's Story, free pause
   camera, Wide 16:9 HUD.
 - UCF 0.8x dashback and shield drop, and a raw 1000 Hz read path for the
   official GameCube controller adapter.
@@ -92,7 +92,7 @@ table is right and the other one is stale.
 | 1000 Hz GameCube adapter (WUP-028) | partial | Implemented and wired, not yet confirmed against a physical adapter. Raw 0x21 reports are read through SDL's hidapi on the 1000 Hz input thread, so the game would see the controller's real 8-bit values instead of SDL's rescaled ones; adapter slot N is PAD port N, and the slot motors are driven from the game's rumble state. `MELEE_GC_ADAPTER=0` hands the device back to SDL's driver. Linux needs a udev rule; the log prints it. |
 | UCF (dashback, shield drop) | done | UCF 0.8x rules; launcher Gameplay page / F1 port menu, default off, `MELEE_UCF=1`. Reads the octagon-clamped stick rather than UCF's pre-clamp raw queue, which only differs past the 80-unit rim. |
 | Discord Rich Presence | planned | Deferred until API credentials are available. |
-| Extended hazardless stages | planned | Whispy, Randall, FoD platforms. Only Pokémon Stadium is implemented. |
+| Extended hazardless stages | done | Whispy and FoD platforms follow the Hazardless stages toggle; Randall and the Shy Guys have their own switches (default on). |
 | 2-player keyboard remapping | planned | The keyboard is port 1 on a fixed layout. |
 | High-refresh interpolation | planned | |
 | Training tools (hitboxes, savestates, frame advance) | planned | |

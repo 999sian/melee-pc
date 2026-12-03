@@ -1701,6 +1701,31 @@ bool Ground_InitMapColl(HSD_JObj* jobj, s32 arg1)
     return result;
 }
 
+/* PC addition: switch off every collision joint Ground_InitMapColl bound to
+ * map_id, so its floors, walls and ledges stop existing (mpLib_80057BC0, the
+ * call Big Blue uses to drop its track platforms). Used to remove Randall. */
+void Ground_DisableMapColl(s32 map_id)
+{
+    UnkArchiveStruct* archive = grDatFiles_801C6330(map_id);
+    GrJoint* cur;
+    int i;
+    int max;
+    if (archive != NULL) {
+        cur = DP(GrJoint, MAP_GOBJ_DESC(archive->unk4, map_id)->unk20);
+        max = MAP_GOBJ_DESC(archive->unk4, map_id)->unk24;
+        for (i = 0; i < max; i++, cur++) {
+            mpLib_80057BC0(cur->x);
+        }
+    }
+    max = stage_datas[stage_info.grkind]->joint_count;
+    cur = stage_datas[stage_info.grkind]->joints;
+    for (i = 0; i < max; i++, cur++) {
+        if (cur->y == map_id) {
+            mpLib_80057BC0(cur->x);
+        }
+    }
+}
+
 static s16 Ground_804D6954;
 
 bool Ground_UpdateMapColl(Ground_GObj* arg0)

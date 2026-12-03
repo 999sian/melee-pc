@@ -31,8 +31,11 @@ extern "C" {
  * frame it took, since a host whose RULES went stale re-issues one, and
  * input packets carry their pads delta-coded (pads_encode, net_wire.c).
  * A fight reseeds the RNG every tick (fight_reseed) and forces UCF on and
- * free camera off, which an older peer does not. */
-#define PC_NET_PROTO_VERSION 9
+ * free camera off, which an older peer does not.
+ * Version 10 turns Rules.frozen_stadium into Rules.stage_flags, a bit set
+ * that also carries the Randall and Shy Guys switches (PC_NET_STAGE_*). A
+ * peer on 9 would read either new bit as Frozen Stadium. */
+#define PC_NET_PROTO_VERSION 10
 void pc_net_init(void);
 void pc_net_set_input_delay(int frames);
 bool pc_net_active(void);
@@ -83,7 +86,12 @@ int pc_net_handshake_state(void);
  * While a session is in force the unlock masks in the save data are actually
  * written all-unlocked (net_handshake.c), so this flag now agrees with them
  * instead of overriding them; the direct mask readers agree too. */
-bool pc_net_rules(bool* unlock_all, bool* frozen_stadium);
+/* Rules.stage_flags: the host's stage switches (launcher Cheats page). */
+#define PC_NET_STAGE_FROZEN 0x01      /* Hazardless stages */
+#define PC_NET_STAGE_NO_RANDALL 0x02  /* Yoshi's Story without Randall */
+#define PC_NET_STAGE_NO_SHY_GUYS 0x04 /* Yoshi's Story without Shy Guys */
+#define PC_NET_STAGE_ALL 0x07
+bool pc_net_rules(bool* unlock_all, uint8_t* stage_flags);
 
 /* Called once per simulation tick before the pad queue head is consumed.
  * Replaces the head sample's four ports with the synced inputs for this

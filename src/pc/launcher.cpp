@@ -324,7 +324,7 @@ class Launcher final : public Rml::EventListener {
         case 1:
             return {"volume", "music-volume", "sfx-volume", "mute", "reverb"};
         case 2:
-            return {"unlock-all", "frozen-stadium", "free-camera", "ucf"};
+            return {"unlock-all", "frozen-stadium", "randall", "shy-guys", "free-camera", "ucf"};
         case 4:
             return {"net-name", "net-target", "net-delay"};
         case 5:
@@ -583,6 +583,8 @@ class Launcher final : public Rml::EventListener {
         text("custom-textures", prefs.custom_textures ? "Enabled" : "Disabled");
         text("hud-mode", prefs.hud_mode == 0 ? "Classic (4:3)" : "Wide (16:9)");
         text("frozen-stadium", prefs.frozen_stadium ? "Hazardless" : "Normal");
+        text("randall", prefs.randall ? "On" : "Off");
+        text("shy-guys", prefs.shy_guys ? "On" : "Off");
         text("free-camera", prefs.free_camera ? "Free" : "Normal");
         text("ucf", std::getenv("MELEE_UCF") ? "Environment override" : prefs.ucf ? "On" : "Off");
         text("unlock-all", prefs.unlock_all ? "Unlocked" : "Normal");
@@ -811,6 +813,16 @@ class Launcher final : public Rml::EventListener {
             save();
             refresh_settings();
             element("frozen-stadium")->Focus();
+        } else if (id == "randall") {
+            prefs.randall = !prefs.randall;
+            save();
+            refresh_settings();
+            element("randall")->Focus();
+        } else if (id == "shy-guys") {
+            prefs.shy_guys = !prefs.shy_guys;
+            save();
+            refresh_settings();
+            element("shy-guys")->Focus();
         } else if (id == "free-camera") {
             prefs.free_camera = !prefs.free_camera;
             save();
@@ -1505,7 +1517,7 @@ public:
             return {"volume", "music-volume", "sfx-volume", "mute", "reverb", "fps", "scale",
                 "port-check-update"};
         case 2:
-            return {"unlock-all", "frozen-stadium", "free-camera", "ucf"};
+            return {"unlock-all", "frozen-stadium", "randall", "shy-guys", "free-camera", "ucf"};
         case 4:
             return {"net-name", "net-target", "net-delay"};
         default: {
@@ -1706,6 +1718,8 @@ public:
         label("custom-textures", prefs.custom_textures ? "Enabled" : "Disabled");
         label("hud-mode", prefs.hud_mode == 0 ? "Classic (4:3)" : "Wide (16:9)");
         label("frozen-stadium", prefs.frozen_stadium ? "Hazardless" : "Normal");
+        label("randall", prefs.randall ? "On" : "Off");
+        label("shy-guys", prefs.shy_guys ? "On" : "Off");
         label("free-camera", prefs.free_camera ? "Free" : "Normal");
         label("ucf", std::getenv("MELEE_UCF") ? "Environment override" : prefs.ucf ? "On" : "Off");
         label("unlock-all", prefs.unlock_all ? "Unlocked" : "Normal");
@@ -1970,6 +1984,10 @@ public:
             prefs.hud_mode = (prefs.hud_mode + 1) % 2;
         } else if (id == "frozen-stadium") {
             prefs.frozen_stadium = !prefs.frozen_stadium;
+        } else if (id == "randall") {
+            prefs.randall = !prefs.randall;
+        } else if (id == "shy-guys") {
+            prefs.shy_guys = !prefs.shy_guys;
         } else if (id == "free-camera") {
             prefs.free_camera = !prefs.free_camera;
         } else if (id == "ucf") {
@@ -2322,15 +2340,35 @@ extern "C" void pc_menu_update(void) {
 extern "C" bool pc_is_custom_textures_enabled(void) {
     return prefs.custom_textures;
 }
-extern "C" bool pc_net_rules(bool* unlock_all, bool* frozen_stadium);
+extern "C" bool pc_net_rules(bool* unlock_all, uint8_t* stage_flags);
 extern "C" bool pc_is_unlock_all_enabled(void) {
-    bool unlock_all, frozen;
-    return pc_net_rules(&unlock_all, &frozen) ? unlock_all : prefs.unlock_all;
+    bool unlock_all;
+    uint8_t stage;
+    return pc_net_rules(&unlock_all, &stage) ? unlock_all : prefs.unlock_all;
+}
+/* The stage switches below are sim state: in a session they are the host's,
+ * carried by RULES as PC_NET_STAGE_* bits (net_handshake.c). */
+extern "C" bool pc_is_randall_enabled(void) {
+    bool unlock_all;
+    uint8_t stage;
+    if (pc_net_rules(&unlock_all, &stage)) {
+        return !(stage & PC_NET_STAGE_NO_RANDALL);
+    }
+    return prefs.randall;
+}
+extern "C" bool pc_is_shy_guys_enabled(void) {
+    bool unlock_all;
+    uint8_t stage;
+    if (pc_net_rules(&unlock_all, &stage)) {
+        return !(stage & PC_NET_STAGE_NO_SHY_GUYS);
+    }
+    return prefs.shy_guys;
 }
 extern "C" bool pc_is_frozen_stadium_enabled(void) {
-    bool unlock_all, frozen;
-    if (pc_net_rules(&unlock_all, &frozen)) {
-        return frozen;
+    bool unlock_all;
+    uint8_t stage;
+    if (pc_net_rules(&unlock_all, &stage)) {
+        return (stage & PC_NET_STAGE_FROZEN) != 0;
     }
     /* MELEE_FROZEN_STADIUM=0|1 overrides the preference, so a test can reach
      * the transformations whatever the machine's launcher says. The host's

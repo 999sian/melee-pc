@@ -21,6 +21,7 @@
 #include <sysdolphin/baselib/gobjproc.h>
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/random.h>
+#include "pc/pc.h"
 
 
 static struct grOldpupupu_YakumonoParam* yakumono_param;
@@ -609,6 +610,15 @@ void grOldPupupu_802113E0(Ground_GObj* gobj)
                             randrange((s32) yakumono_param->x30,
                                       (s32) yakumono_param->x2C);
                     }
+                    grOldPupupu_SyncSecondary(gobj);
+                    return;
+                }
+
+                /* Hazardless: Whispy keeps idling (blinking) and never turns
+                 * to blow; start a fresh idle wait instead of advancing. */
+                if (pc_is_frozen_stadium_enabled()) {
+                    gp->u.oldpupupu.xD0 =
+                        randrange(yakumono_param->xC, yakumono_param->x8);
                     grOldPupupu_SyncSecondary(gobj);
                     return;
                 }

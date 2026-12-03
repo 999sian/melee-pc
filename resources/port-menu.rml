@@ -105,10 +105,20 @@
               </span>
               <button id="unlock-all" class="value">Off</button>
             </div>
-            <div class="row" data-desc="Lock Pokémon Stadium in neutral mode without transformations.">
-              <span class="name">Hazardless stages<span class="detail">Lock Pokémon Stadium in neutral mode without transformations.</span>
+            <div class="row" data-desc="Neutral Pokémon Stadium, no Whispy wind, still Fountain of Dreams platforms.">
+              <span class="name">Hazardless stages<span class="detail">Neutral Pokémon Stadium, no Whispy wind, still Fountain of Dreams platforms.</span>
               </span>
               <button id="frozen-stadium" class="value">Off</button>
+            </div>
+            <div class="row" data-desc="Randall, the cloud platform under Yoshi's Story. Off removes it.">
+              <span class="name">Randall<span class="detail">Yoshi's Story's circling cloud platform. Off removes it.</span>
+              </span>
+              <button id="randall" class="value">On</button>
+            </div>
+            <div class="row" data-desc="The Shy Guys that fly across Yoshi's Story.">
+              <span class="name">Shy Guys<span class="detail">The food-carrying Shy Guys on Yoshi's Story.</span>
+              </span>
+              <button id="shy-guys" class="value">On</button>
             </div>
             <div class="row" data-desc="Unlock 360° orbital rotation and zoom distance in pause mode.">
               <span class="name">Free camera<span class="detail">Unlock 360° orbital rotation and zoom distance in pause mode.</span>

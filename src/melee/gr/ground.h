@@ -87,6 +87,7 @@
 /// enabled.
 /// @returns whether any joint was updated.
 /* 1C2FE0 */ bool Ground_UpdateMapColl(Ground_GObj*);
+/* PC */ void Ground_DisableMapColl(s32 map_id);
 /* 1C3128 */ bool Ground_801C3128(int gobj_id, void (*)(int));
 /* 1C3214 */ bool Ground_801C3214(int gobj_id);
 /* 1C3260 */ bool Ground_801C3260(s32);

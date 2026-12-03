@@ -230,7 +230,7 @@ typedef struct Rules {
     uint8_t item_freq;
     uint64_t item_mask;
     uint32_t stage_mask;
-    uint8_t frozen_stadium;
+    uint8_t stage_flags; /* PC_NET_STAGE_* */
     uint32_t unlock_hash; /* unlock_hash_now() after the sender forced its masks */
     uint32_t hash;        /* rules_hash() of the wire image above; the guest recomputes it */
 } __attribute__((packed)) Rules;

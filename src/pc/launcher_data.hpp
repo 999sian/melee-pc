@@ -50,6 +50,8 @@ struct Preferences {
     bool unlock_all = false;
     int hud_mode = 0;
     bool frozen_stadium = false;
+    bool randall = true;   // Yoshi's Story's moving cloud platform
+    bool shy_guys = true;  // Yoshi's Story's Shy Guys
     bool free_camera = false;
     bool ucf = false;
     float music_volume = 1.0f;

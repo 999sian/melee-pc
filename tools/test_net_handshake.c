@@ -91,6 +91,12 @@ struct GamePrefs* gmMainLib_GetGamePrefs(void) {
 bool pc_is_frozen_stadium_enabled(void) {
     return true;
 }
+bool pc_is_randall_enabled(void) {
+    return true;
+}
+bool pc_is_shy_guys_enabled(void) {
+    return true;
+}
 int pc_net_recv_reliable(uint8_t* t, void* p, int max) {
     (void)t;
     (void)p;
@@ -136,7 +142,8 @@ static int log_count(const char* needle) {
 typedef struct Side {
     uint64_t t0, nonce_local, nonce_peer;
     uint32_t nonce_session, logged;
-    bool rules_on, rules_frozen, rules_saved;
+    bool rules_on, rules_saved;
+    uint8_t rules_stage;
     Rules rules_orig;
     int hs;
     bool hs_host;
@@ -155,7 +162,7 @@ static void side_save(Side* s) {
     s->nonce_session = s_nonce_session;
     s->logged = s_hs_logged;
     s->rules_on = s_rules_on;
-    s->rules_frozen = s_rules_frozen;
+    s->rules_stage = s_rules_stage;
     s->rules_saved = s_rules_saved;
     s->rules_orig = s_rules_orig;
     s->hs = net.hs;
@@ -178,7 +185,7 @@ static void side_load(const Side* s) {
     s_nonce_session = s->nonce_session;
     s_hs_logged = s->logged;
     s_rules_on = s->rules_on;
-    s_rules_frozen = s->rules_frozen;
+    s_rules_stage = s->rules_stage;
     s_rules_saved = s->rules_saved;
     s_rules_orig = s->rules_orig;
     net.hs = s->hs;

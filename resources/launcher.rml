@@ -88,7 +88,9 @@
         </div>
         <div id="page-cheats" class="page">
           <div class="row" data-desc="Unlock all 26 characters, the 11 secret stages and All-Star mode."><span class="name">Unlock everything</span><button id="unlock-all" class="value">Off</button></div>
-          <div class="row" data-desc="Keep Pokémon Stadium in its neutral form, with no transformations."><span class="name">Hazardless stages</span><button id="frozen-stadium" class="value">Off</button></div>
+          <div class="row" data-desc="Pokémon Stadium stays in its neutral form, Whispy never blows on Dream Land, and the Fountain of Dreams platforms stay put."><span class="name">Hazardless stages</span><button id="frozen-stadium" class="value">Off</button></div>
+          <div class="row" data-desc="Randall, the cloud platform that circles under Yoshi's Story. Off removes it, collision and all."><span class="name">Randall (Yoshi's Story)</span><button id="randall" class="value">On</button></div>
+          <div class="row" data-desc="The Shy Guys that fly across Yoshi's Story carrying food."><span class="name">Shy Guys (Yoshi's Story)</span><button id="shy-guys" class="value">On</button></div>
           <div class="row" data-desc="Free the pause camera's rotation and zoom."><span class="name">Free camera</span><button id="free-camera" class="value">Normal</button></div>
           <div class="row" data-desc="UCF 0.8x dashback and shield-drop consistency on any controller. MELEE_UCF overrides."><span class="name">Universal Controller Fix</span><button id="ucf" class="value">Off</button></div>
         </div>

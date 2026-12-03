@@ -39,6 +39,7 @@
 #include <sysdolphin/baselib/wobj.h>
 #ifdef TARGET_PC
 #include "pc/widescreen.h"
+#include "pc/pc.h"
 #endif
 
 
@@ -419,6 +420,12 @@ void grIzumi_801CC358(Ground_GObj* gobj)
     case 1: {
         // e4
         if (gp->u.izumi3.xC6-- < 0) {
+            /* Hazardless: the side platforms stay where they started. */
+            if (pc_is_frozen_stadium_enabled()) {
+                gp->u.izumi3.xC6 =
+                    rand_range(yakumono_param->x3C, yakumono_param->x38);
+                break;
+            }
             float f =
                 HSD_Randf() * (yakumono_param->x40 + yakumono_param->x44 +
                                yakumono_param->x48);

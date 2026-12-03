@@ -43,6 +43,12 @@ bool pc_is_unlock_all_enabled(void) {
 bool pc_is_frozen_stadium_enabled(void) {
     return false;
 }
+bool pc_is_randall_enabled(void) {
+    return true;
+}
+bool pc_is_shy_guys_enabled(void) {
+    return true;
+}
 bool pc_is_free_camera_enabled(void) {
     return false;
 }

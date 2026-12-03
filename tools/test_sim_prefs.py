@@ -20,6 +20,8 @@ PINNED = {
     "pc_is_free_camera_enabled": "forced off in launcher.cpp",
     "pc_is_unlock_all_enabled": "RULES (pc_net_rules)",
     "pc_is_frozen_stadium_enabled": "RULES (pc_net_rules)",
+    "pc_is_randall_enabled": "RULES (pc_net_rules)",
+    "pc_is_shy_guys_enabled": "RULES (pc_net_rules)",
 }
 PRESENTATION = {
     "pc_get_hud_mode": "widescreen HUD placement (ifall.c)",

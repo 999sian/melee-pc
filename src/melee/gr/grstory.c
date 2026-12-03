@@ -13,6 +13,7 @@
 #include <melee/lb/lb_00F9.h>
 #include <sysdolphin/baselib/gobjproc.h>
 #include <sysdolphin/baselib/random.h>
+#include "pc/pc.h"
 
 
 /* 1E302C */ static void grStory_801E302C(s32);
@@ -193,6 +194,13 @@ void grStory_801E3370(Ground_GObj* gobj)
     grAnime_801C8138(gobj, gp->map_id, 0);
     gp->u.randall.timer = 0;
     gp->u.randall.jobj = Ground_801C3FA4(gobj, 1);
+
+    /* Randall switched off in the launcher: no model, no collision. */
+    if (!pc_is_randall_enabled()) {
+        Ground_DisableMapColl(gp->map_id);
+        HSD_JObjSetFlagsAll(jobj, JOBJ_HIDDEN);
+        gp->u.randall.jobj = NULL;
+    }
 }
 
 bool grStory_801E33D8(Ground_GObj* gobj)
@@ -202,6 +210,9 @@ bool grStory_801E33D8(Ground_GObj* gobj)
 
 void grStory_801E33E0(Ground_GObj* gobj)
 {
+    if (!pc_is_randall_enabled()) {
+        return;
+    }
     // Update Randall's moving collision box
     Ground_UpdateMapColl(gobj);
     // Check to spawn Randall puff effect
@@ -240,6 +251,12 @@ void grStory_801E3418(Ground_GObj* gobj)
     }
 
     reset_shyguy_timer(gp);
+
+    /* Shy Guys switched off in the launcher: keep the timer running but
+     * never spawn. */
+    if (!pc_is_shy_guys_enabled()) {
+        return;
+    }
 
     // Pick a random spawn pattern,
     // which must be different from the previous one

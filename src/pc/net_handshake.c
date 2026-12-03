@@ -5,7 +5,7 @@
  * that frame, and frame checksums are only compared from it on, since the
  * two lobbies run different states until then) and everything
  * match-affecting from plan §5 item 7: the memcard GameRules, the
- * item/stage switches from GamePrefs and the frozen-stadium toggle. The
+ * item/stage switches from GamePrefs and the stage toggles (stage_flags). The
  * guest overwrites its copies (restored at disconnect) so CSS/SSS/match
  * read the same values on both peers. Every session runs it: the lobby
  * drives it from pc_lan_poll()/net_match.c, and a direct MELEE_NET session
@@ -127,7 +127,7 @@ static int32_t s_hs_prev_start = -1;
  * fill in. Bounded, or a run that never fills them plays on unagreed. */
 static uint64_t s_direct_idle_ns;
 static bool s_rules_on; /* a RULES set is in force (host or guest) */
-static bool s_rules_frozen;
+static uint8_t s_rules_stage; /* PC_NET_STAGE_* */
 static bool s_rules_saved; /* guest: s_rules_orig holds its own values */
 static Rules s_rules_orig;
 static uint64_t s_nonce_local;   /* ours this session; 0: not drawn yet */
@@ -233,7 +233,9 @@ static void rules_capture(Rules* ru) {
     ru->item_freq = p->item_freq;
     ru->item_mask = p->item_mask;
     ru->stage_mask = p->stage_mask;
-    ru->frozen_stadium = pc_is_frozen_stadium_enabled();
+    ru->stage_flags = (pc_is_frozen_stadium_enabled() ? PC_NET_STAGE_FROZEN : 0) |
+                      (pc_is_randall_enabled() ? 0 : PC_NET_STAGE_NO_RANDALL) |
+                      (pc_is_shy_guys_enabled() ? 0 : PC_NET_STAGE_NO_SHY_GUYS);
 }
 
 static void rules_apply(const Rules* ru, bool from_peer) {
@@ -246,14 +248,14 @@ static void rules_apply(const Rules* ru, bool from_peer) {
     p->item_freq = ru->item_freq;
     p->item_mask = ru->item_mask;
     p->stage_mask = ru->stage_mask;
-    s_rules_frozen = ru->frozen_stadium != 0;
+    s_rules_stage = ru->stage_flags;
     s_rules_on = true;
     pc_log_line("net: RULES %s mode=%u time=%u stock=%u handicap=%u dmg=%u stage_sel=%u ff=%u "
-                "pause=%u sd=%u items=%u/%016llx stages=%08x frozen=%u unlock_all=1",
+                "pause=%u sd=%u items=%u/%016llx stages=%08x stage_flags=%02x unlock_all=1",
         from_peer ? "applied" : "in force", ru->game.mode, ru->game.time_limit,
         ru->game.stock_count, ru->game.handicap, ru->game.damage_ratio, ru->game.stage_sel,
         ru->game.friendly_fire, ru->game.pause, ru->game.unk_xc, ru->item_freq,
-        (unsigned long long)ru->item_mask, ru->stage_mask, ru->frozen_stadium);
+        (unsigned long long)ru->item_mask, ru->stage_mask, ru->stage_flags);
 }
 
 /* ---- unlock state -----------------------------------------------------
@@ -332,12 +334,12 @@ void rules_restore(void) {
     s_direct_idle_ns = 0;
 }
 
-bool pc_net_rules(bool* unlock_all, bool* frozen_stadium) {
+bool pc_net_rules(bool* unlock_all, uint8_t* stage_flags) {
     if (!s_rules_on) {
         return false;
     }
     *unlock_all = true;
-    *frozen_stadium = s_rules_frozen;
+    *stage_flags = s_rules_stage;
     return true;
 }
 
@@ -352,7 +354,8 @@ static const char* rules_values_invalid(const Rules* ru) {
      * cover Very Low..Very High. */
     if (ru->game.mode > 3 || ru->game.time_limit > 99 || ru->game.stock_count > 99 ||
         ru->game.damage_ratio < 5 || ru->game.damage_ratio > 20 ||
-        (ru->item_freq > 4 && ru->item_freq != 0xFF) || ru->stage_mask == 0)
+        (ru->item_freq > 4 && ru->item_freq != 0xFF) || ru->stage_mask == 0 ||
+        (ru->stage_flags & ~PC_NET_STAGE_ALL) != 0)
     {
         return "value out of range";
     }

@@ -86,6 +86,9 @@ uint16_t VIPadFrameBufferWidth(uint16_t width);
 bool pc_is_custom_textures_enabled(void);
 bool pc_is_unlock_all_enabled(void);
 bool pc_is_frozen_stadium_enabled(void);
+/* Yoshi's Story: Randall the cloud and the Shy Guys (launcher Cheats page). */
+bool pc_is_randall_enabled(void);
+bool pc_is_shy_guys_enabled(void);
 bool pc_is_free_camera_enabled(void);
 bool pc_is_ucf_enabled(void);
 int pc_get_hud_mode(void);
