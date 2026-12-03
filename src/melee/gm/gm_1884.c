@@ -35,6 +35,9 @@
 #include <sysdolphin/baselib/sislib.h>
 #include <sysdolphin/baselib/tobj.h>
 #include <sysdolphin/baselib/wobj.h>
+#ifdef TARGET_PC
+#include "pc/widescreen.h"
+#endif
 
 /// @todo .sdata2 order hack
 static inline void gm_1884_sdata2_order(void)
@@ -405,6 +408,72 @@ void fn_80188D3C(HSD_JObj* arg0)
     }
 }
 
+#ifdef TARGET_PC
+/* Widescreen layout of the training HUD (the ScGamTraining model, all of it
+ * drawn by the HUD camera, whose units are 0.09125 world units per logical
+ * pixel, widescreen.c). The widened frame reaches 320 * (scale - 1) logical
+ * pixels further out on each side than the 4:3 picture.
+ *
+ *  - jobjs[22] is the menu panel: X -30 closed, 0 open (anim frames 0-10
+ *    open, 10-20 held open, 20-30 close). Closed, it is parked just past the
+ *    4:3 left edge, which widescreen brings into view as a cut-off strip, so
+ *    push it out by the extra width, scaled with the slide so it still glides
+ *    in from the screen edge. jobjs[1] anchors the description text in the
+ *    same parent space and gets the same push so the two stay aligned.
+ *  - With Wide HUD on, the rest follows the corners like the damage counters
+ *    do (ifall.c): jobjs[3] (Speed, Enemy and the Damage / Consecutive Hits /
+ *    Total Damage panels, hidden while the menu is open) moves to the right
+ *    edge, and jobjs[2] (the TRAINING MODE logo) to the left edge while the
+ *    menu is closed, sliding back as it opens because it is the open panel's
+ *    header. jobjs[2] and jobjs[3] are not animated in X, so their model X is
+ *    kept and the offset applied to it rather than accumulated. */
+static f32 pc_training_base_x(HSD_JObj* jobj, HSD_JObj** cached, f32* base)
+{
+    if (*cached != jobj) {
+        *cached = jobj;
+        *base = HSD_JObjGetTranslationX(jobj);
+    }
+    return *base;
+}
+
+static void pc_park_training_menu(CssSubStruct* sub, u32 frame)
+{
+    static HSD_JObj* logo_jobj;
+    static HSD_JObj* panels_jobj;
+    static f32 logo_x, panels_x;
+    f32 closed;
+    f32 margin = (pc_widescreen_scale() - 1.0f) * 320.0f * 0.09125f;
+    f32 hud = pc_widescreen_hud_offset() * 0.09125f;
+
+    if (frame < 10) {
+        closed = 1.0f - (f32) frame / 10.0f;
+    } else if (frame < 20) {
+        closed = 0.0f;
+    } else if (frame < 30) {
+        closed = (f32) (frame - 20) / 10.0f;
+    } else {
+        closed = 1.0f;
+    }
+
+    HSD_JObjSetTranslateX(sub->jobjs[2],
+                          pc_training_base_x(sub->jobjs[2], &logo_jobj, &logo_x) -
+                              closed * hud);
+    HSD_JObjSetTranslateX(sub->jobjs[3],
+                          pc_training_base_x(sub->jobjs[3], &panels_jobj,
+                                             &panels_x) +
+                              hud);
+
+    if (margin > 0.0f && closed > 0.0f) {
+        HSD_JObj* panel = sub->jobjs[22];
+        HSD_JObj* text = sub->jobjs[1];
+        HSD_JObjSetTranslateX(panel,
+                              HSD_JObjGetTranslationX(panel) - closed * margin);
+        HSD_JObjSetTranslateX(text,
+                              HSD_JObjGetTranslationX(text) - closed * margin);
+    }
+}
+#endif
+
 void fn_80188EE8(HSD_GObj* gobj)
 {
     TrainingModeState* state = &lbl_80473700;
@@ -442,6 +511,9 @@ void fn_80188EE8(HSD_GObj* gobj)
     HSD_JObjAnimAll(sub->jobjs[22]);
     HSD_JObjReqAnimAll(sub->jobjs[1], (f32) (u32) sub->anim_frames[1]);
     HSD_JObjAnimAll(sub->jobjs[1]);
+#ifdef TARGET_PC
+    pc_park_training_menu(sub, sub->anim_frames[22]);
+#endif
 
     sub->text->pos_x =
         (12.0f * (9.798828f + HSD_JObjGetTranslationX(jobj = sub->jobjs[1]))) +
