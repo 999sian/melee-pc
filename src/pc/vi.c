@@ -230,6 +230,7 @@ void pc_frame_boundary(void) {
      * frame instead of clearing the EFB to black underneath the menu. */
     aurora_preserve_frame_buffer(pc_menu_is_open());
     pc_keyboard_apply();
+    pc_pad_leds_update();
     aurora_trace_end(update_trace);
     /* MELEE_EXIT_AFTER_FRAMES=<n>: bound a scripted run without needing
      * synthetic input, which is unreliable under Xwayland. Setting

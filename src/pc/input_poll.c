@@ -211,3 +211,39 @@ void pc_input_latency_record(void) {
     polls0 = polls;
     reports0 = reports;
 }
+
+/* Controller light bar = the port's colour in Melee's HUD (P1 red, P2 blue,
+ * P3 yellow, P4 green), for pads with an RGB LED (DualShock 4, DualSense,
+ * some Switch Pro clones). Runs once per frame on the event-pump thread.
+ * aurora's PADSetColor marks the pad dirty and PADRead pushes the colour to
+ * the device, so it is only called when the colour differs: a controller that
+ * is plugged in or re-assigned starts white and gets its port colour on the
+ * next frame, and nothing is sent to the pad otherwise. MELEE_PAD_LED=0 leaves
+ * the lights alone. */
+void pc_pad_leds_update(void) {
+    static int enabled = -1;
+    if (enabled < 0) {
+        const char* env = getenv("MELEE_PAD_LED");
+        enabled = !(env && env[0] == '0');
+    }
+    if (!enabled) {
+        return;
+    }
+    static const u8 colors[4][3] = {
+        {0xFF, 0x20, 0x20}, /* P1 red */
+        {0x20, 0x40, 0xFF}, /* P2 blue */
+        {0xFF, 0xC0, 0x00}, /* P3 yellow */
+        {0x20, 0xFF, 0x30}, /* P4 green */
+    };
+    for (u32 port = 0; port < 4; port++) {
+        if (!PADHasLED(port)) {
+            continue;
+        }
+        u8 r, g, b;
+        const u8* want = colors[port];
+        if (PADGetColor(port, &r, &g, &b) && r == want[0] && g == want[1] && b == want[2]) {
+            continue;
+        }
+        PADSetColor(port, want[0], want[1], want[2]);
+    }
+}
