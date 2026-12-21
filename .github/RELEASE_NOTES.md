@@ -67,6 +67,8 @@ the numbers below link there.
 
 - A crash on the results screen with four Mr. Game & Watch is under
   investigation (#188).
+- Two bars drawn at the top left in battle (#130) remain under investigation;
+  the results-screen line and Kirby's throws from that report are fixed.
 - Online play is a prototype. LAN Play, Direct Connect, Unranked and Ranked are
   implemented and rendezvous through the public DHT, but pairing across two
   NATs in general and live ranked acceptance are unproven, and cross-platform simulation
