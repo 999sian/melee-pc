@@ -4,6 +4,10 @@
 
 #include <dolphin/os.h>
 
+/* PORT: upstream wraps this file in #ifndef TARGET_PC and loads archives
+ * through generated native readers (tools/dat-cli/native, upstream #3658).
+ * melee-pc keeps archives verbatim big-endian in MEM1 behind DISC_STRUCT and
+ * relocates them in place here, so the native-reader path is not used. */
 static inline void Locate(HSD_Archive* archive)
 {
     u32 i;

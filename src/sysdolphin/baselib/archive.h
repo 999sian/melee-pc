@@ -46,6 +46,8 @@ struct HSD_Archive {
     char* name;                            /* 0x38 */
     u32 flags;                             /* 0x3C */
     void* top_ptr;                         /* 0x40 */
+    /* PORT: upstream adds `struct DatArchive* native_data` under TARGET_PC
+     * for its generated native readers; melee-pc does not use them. */
 };
 ASSERT_SIZE(struct HSD_Archive, 0x44);
 
@@ -53,6 +55,8 @@ s32 HSD_ArchiveParse(HSD_Archive*, u8*, size_t file_size);
 void* HSD_ArchiveGetPublicAddress(HSD_Archive*, const char*);
 
 /// The public symbol @p name of @p archive, as a pointer to @p type.
+/* PORT: upstream routes this through HSD_ArchiveGetPublicTyped under
+ * TARGET_PC (generated native readers); melee-pc keeps the plain lookup. */
 #ifdef DAT_ROOTS_ENABLED
 // Also record the type the symbol is loaded as
 #define HSD_ArchiveGetPublicAs(type, archive, name)                           \

@@ -2054,7 +2054,7 @@ void psDispParticles(u32 target_link, u32 sw)
                         }
                     }
 
-                    if (psNumCmdList[pp->bank] != NULL &&
+                    if (psCmdListArray[pp->bank] != NULL &&
                         (form_group = PS_FORMGROUP(pp->bank, pp->texGroup)) !=
                             NULL &&
                         pp->poseNum < form_group->num)

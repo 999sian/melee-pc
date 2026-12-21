@@ -222,6 +222,8 @@ void lbArchive_80016EFC(HSD_Archive* archive)
 {
     HSD_ASSERT(0xFC, archive);
     HSD_ASSERT(0xFD, archive->flags & HSD_ARCHIVE_DONT_FREE);
+    /* PORT: upstream calls HSD_ArchiveReleaseNative here under TARGET_PC;
+     * melee-pc has no native-reader copy to release (see archive.c). */
     lbHeap_80015CA8(0, archive->data - sizeof(archive->header));
     lbHeap_80015CA8(0, archive);
 }

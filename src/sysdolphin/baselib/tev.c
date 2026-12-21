@@ -32,7 +32,6 @@ void HSD_RenderInitAllocData(void)
 {
     HSD_ObjAllocInit(&render_alloc_data, 28, 4);
     HSD_ObjAllocInit(&tevreg_alloc_data, 20, 4);
-    /* 48 is the GameCube size of HSD_Chan; it has two pointers. */
     HSD_ObjAllocInit(&chan_alloc_data, sizeof(HSD_Chan), 4);
 }
 

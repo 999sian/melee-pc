@@ -75,7 +75,8 @@ void ftPk_SpecialHi_Enter(HSD_GObj* gobj)
     fp->gr_vel = 0.0f;
     fp->self_vel.y = 0.0f;
     fp->self_vel.x = 0.0f;
-    Fighter_ChangeMotionState(gobj, 353, Ft_MF_None, 0.0f, 1.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialHiStart0, Ft_MF_None, 0.0f,
+                              1.0f, 0.0f, 0);
     ftAnim_8006EBA4(gobj);
 }
 
@@ -99,7 +100,8 @@ void ftPk_SpecialAirHi_Enter(HSD_GObj* gobj)
     fp->gr_vel = 0.0f;
     fp->self_vel.y = 0.0f;
     fp->self_vel.x = 0.0f;
-    Fighter_ChangeMotionState(gobj, 356, Ft_MF_None, 0.0f, 1.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialAirHiStart0, Ft_MF_None,
+                              0.0f, 1.0f, 0.0f, 0);
     ftAnim_8006EBA4(gobj);
 }
 
@@ -169,14 +171,15 @@ void ftPk_SpecialHi_ChangeMotion_Unk00(HSD_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
     ftCommon_8007D60C(fp);
-    Fighter_ChangeMotionState(gobj, 356, ftPk_MF_SpecialHiStart_Coll,
-                              fp->cur_anim_frame, 1.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialAirHiStart0,
+                              ftPk_MF_SpecialHiStart_Coll, fp->cur_anim_frame,
+                              1.0f, 0.0f, 0);
 }
 
 void ftPk_SpecialHi_ChangeMotion_Unk01(HSD_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
-    ftCommon_AirToGroundStateChange(gobj, fp, 353,
+    ftCommon_AirToGroundStateChange(gobj, fp, ftPk_MS_SpecialHiStart0,
                                     ftPk_MF_SpecialHiStart_Coll);
 }
 
@@ -415,8 +418,9 @@ void ftPk_SpecialHi_ChangeMotion_Unk02(HSD_GObj* gobj)
     u8 _[8];
 
     ftCommon_8007D60C(fp);
-    Fighter_ChangeMotionState(gobj, 357, ftPk_MF_SpecialHiMove_Coll,
-                              fp->cur_anim_frame, 0.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialAirHiStart1,
+                              ftPk_MF_SpecialHiMove_Coll, fp->cur_anim_frame,
+                              0.0f, 0.0f, 0);
     fp->x2223_b4 = true;
     ftPk_SpecialHi_8012642C(gobj);
 }
@@ -437,7 +441,8 @@ void ftPk_SpecialHi_ChangeMotion_Unk03(HSD_GObj* gobj)
 
     fighter2 = GET_FIGHTER(gobj);
     ftCommon_8007D7FC(fighter2);
-    Fighter_ChangeMotionState(gobj, 354, ftPk_MF_SpecialHiMove_Coll,
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialHiStart1,
+                              ftPk_MF_SpecialHiMove_Coll,
                               fighter2->cur_anim_frame, 0.0f, 0.0f, 0);
 
     fp = GET_FIGHTER(gobj);
@@ -519,11 +524,12 @@ void ftPk_SpecialHi_80126C0C(HSD_GObj* gobj)
                 // multiply ground velocity by second_zip_decay
                 fp->gr_vel *= pika_attr->x98;
 
-                Fighter_ChangeMotionState(gobj, 354, Ft_MF_KeepGfx, 12.0f,
-                                          1.0f, 0.0f, 0);
+                Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialHiStart1,
+                                          Ft_MF_KeepGfx, 12.0f, 1.0f, 0.0f, 0);
                 ftAnim_8006EBA4(gobj);
             }
-            Fighter_ChangeMotionState(gobj, 354, 10, 13.0f, 1.0f, 0.0f, 0);
+            Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialHiStart1, 10, 13.0f,
+                                      1.0f, 0.0f, 0);
             ftAnim_8006EBA4(gobj);
             ftAnim_SetAnimRate(gobj, 0.0f);
             fp->x2223_b4 = 1;
@@ -607,11 +613,12 @@ void ftPk_SpecialHi_80126E1C(HSD_GObj* gobj)
         fp->self_vel.x *= pika_attr->x98;
         fp->self_vel.y *= pika_attr->x98;
 
-        Fighter_ChangeMotionState(gobj, 357, Ft_MF_KeepGfx, 12.0f, 1.0f, 0.0f,
-                                  0);
+        Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialAirHiStart1,
+                                  Ft_MF_KeepGfx, 12.0f, 1.0f, 0.0f, 0);
         ftAnim_8006EBA4(gobj);
     }
-    Fighter_ChangeMotionState(gobj, 357, 10, 13.0f, 1.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialAirHiStart1, 10, 13.0f,
+                              1.0f, 0.0f, 0);
     ftAnim_8006EBA4(gobj);
     ftAnim_SetAnimRate(gobj, 0.0f);
     fp->x2223_b4 = 1;
@@ -778,8 +785,9 @@ void ftPk_SpecialHi_ChangeMotion_Unk04(HSD_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
     ftCommon_8007D60C(fp);
-    Fighter_ChangeMotionState(gobj, 358, ftPk_MF_SpecialHiMove_Coll,
-                              fp->cur_anim_frame, 1.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialAirHiEnd,
+                              ftPk_MF_SpecialHiMove_Coll, fp->cur_anim_frame,
+                              1.0f, 0.0f, 0);
 }
 
 void ftPk_SpecialHi_MotionChangeUpdateVel_Unk0(HSD_GObj* gobj)
@@ -797,7 +805,8 @@ void ftPk_SpecialHi_MotionChangeUpdateVel_Unk0(HSD_GObj* gobj)
     fp->self_vel.x = 0.0f;
     fp->gr_vel = 0.0f;
     fp->gr_vel = fp->mv.pk.specialhi.x24 * pika_attr->xA4;
-    Fighter_ChangeMotionState(gobj, 355, Ft_MF_KeepGfx, 0.0f, 1.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialHiEnd, Ft_MF_KeepGfx, 0.0f,
+                              1.0f, 0.0f, 0);
     fp->x21F8 = &ftPk_SpecialHi_UpdateVel;
 }
 
@@ -817,6 +826,7 @@ void ftPk_SpecialHi_MotionChangeUpdateVel_Unk1(HSD_GObj* gobj)
     fp->gr_vel = 0.0f;
     fp->self_vel.x = fp->mv.pk.specialhi.x1C.x * pika_attr->xA4;
     fp->self_vel.y = fp->mv.pk.specialhi.x1C.y * pika_attr->xA4;
-    Fighter_ChangeMotionState(gobj, 358, Ft_MF_KeepGfx, 0.0f, 1.0f, 0.0f, 0);
+    Fighter_ChangeMotionState(gobj, ftPk_MS_SpecialAirHiEnd, Ft_MF_KeepGfx,
+                              0.0f, 1.0f, 0.0f, 0);
     fp->x21F8 = &ftPk_SpecialHi_UpdateVel;
 }

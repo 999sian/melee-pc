@@ -1042,9 +1042,6 @@ void grRCruise_80201410(Ground_GObj* gobj)
     Ground* gp = GET_GROUND(gobj);
     int i;
 
-    /* One Map_VanishEntry per descriptor: sizeof(lbl_803E5014) measures
-     * Map_VanishDesc, which is smaller (much smaller once jobj is a host
-     * pointer), so the loop below wrote past the block. */
     gp->u.map.vanish =
         HSD_MemAlloc(ARRAY_SIZE(lbl_803E5014) * sizeof(*gp->u.map.vanish));
     HSD_ASSERT(1453, gp->u.map.vanish);
