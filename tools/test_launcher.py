@@ -318,6 +318,25 @@ try:
             close(win, proc)
         run_case("f1-category-navigation", [str(args.disc.resolve())], interact=category_navigation)
 
+        def row_wrap(win, proc, config):
+            # Issue #143: Up/Down inside a page wrap within its rows instead of
+            # leaving through the category plate, Resume and Quit game.
+            time.sleep(12)
+            key(win, "F1")
+            time.sleep(1)
+            key(win, "Down", 2)  # Graphics -> Audio -> Gameplay
+            key(win, "Right")  # enter its first row, Unlock all
+            key(win, "Up")  # wraps to its last row, C-stick in 1P modes
+            key(win, "Return")
+            assert "cstick_1p 1\n" in config.read_text(), "Up from the first row did not wrap to the last"
+            key(win, "Down")  # wraps back to Unlock all
+            key(win, "Return")
+            assert "unlock_all 1\n" in config.read_text(), "Down from the last row did not wrap to the first"
+            key(win, "Escape")
+            key(win, "Escape")
+            close(win, proc)
+        run_case("f1-row-wrap", [str(args.disc.resolve())], interact=row_wrap)
+
         def tab_wrap(win, proc, config):
             time.sleep(12)
             key(win, "F1")

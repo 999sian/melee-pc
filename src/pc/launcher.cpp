@@ -1537,11 +1537,10 @@ public:
             if (auto* e = document->GetElementById(page_id))
                 e->SetClass("selected", i == tab);
         }
-        focus_ids = {tab_ids[tab]};
-        for (const auto& id : page_focus())
-            focus_ids.push_back(id);
-        focus_ids.push_back("resume");
-        focus_ids.push_back("quit-game");
+        // Up/Down inside a page wrap within its rows, as in the launcher's
+        // Settings; focus_step handles the categories, Resume and Quit game
+        // as their own column (is_sidebar), so they don't belong here.
+        focus_ids = page_focus();
         quiet = true;
         if (auto* e = document->GetElementById(tab_ids[tab])) {
             e->Focus();
@@ -1580,6 +1579,8 @@ public:
                 e->Focus();
             return;
         }
+        if (focus_ids.empty())
+            return;
         int index = direction > 0 ? -1 : 0;
         for (size_t i = 0; i < focus_ids.size(); ++i)
             if (document->GetElementById(focus_ids[i]) == focus)
