@@ -465,3 +465,13 @@ void OSPanic(const char* file, int line, const char* msg, ...) {
     pc_log_line("PANIC %s:%d: %s", file, line, buf);
     abort();
 }
+
+/* See pc.h: already formatted text, from src/pc/ios_varargs.c on iOS. */
+void pc_os_report_text(const char* text) {
+    OSReport("%s", text);
+}
+
+void pc_os_panic_text(const char* file, int line, const char* text) {
+    OSPanic(file, line, "%s", text);
+    abort(); /* OSPanic aborts, but is not declared noreturn in C */
+}

@@ -31,6 +31,14 @@ void pc_os_yield(void);
  * the engine reported around them. */
 void pc_log_line(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
+/* pc_log_line, OSReport and OSPanic for text that is already formatted
+ * (src/pc/main.c, src/pc/os.c). On iOS the game code is GCC-compiled to the
+ * Linux variadic ABI and cannot call those Clang variadics directly, so
+ * src/pc/ios_varargs.c formats on the GCC side and passes the result here. */
+void pc_log_text(const char* text);
+void pc_os_report_text(const char* text);
+void pc_os_panic_text(const char* file, int line, const char* text) __attribute__((noreturn));
+
 /* Keyboard -> virtual controller (src/pc/keyboard.c). */
 typedef union SDL_Event SDL_Event;
 void pc_keyboard_event(const SDL_Event* e);

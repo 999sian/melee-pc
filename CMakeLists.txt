@@ -302,6 +302,9 @@ if (IOS OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
         "-framework CoreGraphics"
         "-framework UniformTypeIdentifiers"
     )
+    # Before the snapshot setup below, which must see the sources this adds.
+    include(cmake/IosVarargs.cmake)
+    melee_enable_ios_varargs(melee melee_game)
 endif ()
 
 # Non-PIE: static data and code stay below 4GB (32-bit pointer slots in disc data).
@@ -571,7 +574,16 @@ if (NOT ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
             set_tests_properties(${case} PROPERTIES LABELS melee TIMEOUT 60)
             add_dependencies(unit_tests ${case}_test)
         endforeach()
-        foreach(case IN ITEMS net_snapshot net_stage net_set_flow net_replay_seed net_scene_timing net_fixture_env net_rank_rules net_match net_magnify magnify_render gamecube_offsets widescreen net_late_poll snapshot_platforms sim_prefs sis_kerning staffroll_init stamina_stage browser_stubs browser_pipeline inline_pipeline pipeline_scene android_shader_seed android_shader_startup android_ubershader android_signing android_input android_gcc_launcher android_touch android_performance)
+        # iOS's GCC-side printf/scanf (issue #161), checked against glibc.
+        add_executable(pc_stdio_test EXCLUDE_FROM_ALL tools/test_pc_stdio.c src/pc/ios_varargs.c
+            src/pc/libc/pc_vsnprintf.c src/pc/libc/pc_vsscanf.c)
+        target_include_directories(pc_stdio_test PRIVATE src)
+        target_compile_options(pc_stdio_test PRIVATE -UNDEBUG ${MELEE_FP_FLAGS})
+        target_link_libraries(pc_stdio_test PRIVATE m)
+        add_test(NAME pc_stdio COMMAND pc_stdio_test)
+        set_tests_properties(pc_stdio PROPERTIES LABELS melee TIMEOUT 60)
+        add_dependencies(unit_tests pc_stdio_test)
+        foreach(case IN ITEMS net_snapshot net_stage net_set_flow net_replay_seed net_scene_timing net_fixture_env net_rank_rules net_match net_magnify magnify_render gamecube_offsets widescreen net_late_poll snapshot_platforms sim_prefs sis_kerning staffroll_init stamina_stage browser_stubs browser_pipeline inline_pipeline pipeline_scene android_shader_seed android_shader_startup android_ubershader android_signing android_input android_gcc_launcher android_touch android_performance ios_varargs)
             add_test(NAME ${case} COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_${case}.py)
             set_tests_properties(${case} PROPERTIES LABELS melee TIMEOUT 60)
         endforeach()

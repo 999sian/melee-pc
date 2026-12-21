@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CHECK_DIRS = [ROOT / "src/pc"]
 TOOL_FILES = list((ROOT / "tools").glob("*.cpp")) + list((ROOT / "tools").glob("*.c"))
 SOURCE_EXTENSIONS = {".c", ".cpp", ".h", ".hpp"}
-EXCLUDE_FILES = {"stb_vorbis.c", "stb_vorbis.h", "stb_image.h"}
+# src/pc/libc/pc_vsnprintf.c is musl's vfprintf.c with PORT-tagged edits.
+EXCLUDE_FILES = {"stb_vorbis.c", "stb_vorbis.h", "stb_image.h", "pc_vsnprintf.c"}
 # Vendored verbatim, so upstream diffs stay readable: src/pc/libm is musl's
 # trig (one implementation on every target, see docs/netcode-plan.md section 5)
 # and src/pc/mdns is mjansson/mdns. Reformatting them is churn, not style.

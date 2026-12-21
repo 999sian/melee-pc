@@ -204,6 +204,15 @@ Two traps, both of which read as "the port is broken on Android":
 (`tools/gcc_ios_launcher.py`) and the `aarch64-apple-ios` Rust target for nod.
 The IPA is unsigned and meant for sideloading.
 
+That GCC targets Linux, so the game objects pass variadic arguments the Linux
+AAPCS64 way, which Apple's libc and the Clang-compiled `src/pc` do not read
+(#161). The launcher renames the game's printf/scanf-family, `OSReport`,
+`OSPanic` and `pc_log_line` calls to GCC-compiled stand-ins in
+`src/pc/ios_varargs.c`. The link then runs `tools/ios_varargs.py check`, which
+fails the build if a game object still calls a variadic function compiled by
+Clang, or `src/pc` calls a GCC-compiled one. A new variadic called from game
+code needs a stand-in there and an entry in `REDIRECTS`.
+
 ### macOS
 
 Apple Silicon (tested) and Intel (CI-built, untested). Apple's clang builds the

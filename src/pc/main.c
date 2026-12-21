@@ -175,6 +175,10 @@ void pc_log_line(const char* fmt, ...) {
     }
 }
 
+void pc_log_text(const char* text) {
+    pc_log_line("%s", text);
+}
+
 static void log_callback(
     AuroraLogLevel level, const char* module, const char* message, unsigned int len) {
 #if defined(__APPLE__)

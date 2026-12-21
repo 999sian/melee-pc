@@ -6,6 +6,12 @@ which Clang does not implement. This launcher runs GCC to compile to AArch64
 assembly with Darwin symbol prefixes, adapts ELF relocations to Mach-O
 relocations (@PAGE, @PAGEOFF, @GOTPAGE, @GOTPAGEOFF), and assembles into
 native Mach-O 64-bit arm64 objects via Clang.
+
+The GCC is a Linux one, so its variadic calls use the Linux AAPCS64 while
+Apple's libc and the Clang-compiled src/pc expect Apple's (#161). Each
+reference to such a function is renamed to its GCC-compiled stand-in in
+src/pc/ios_varargs.c; tools/ios_varargs.py has the table and the post-link
+check.
 """
 import math
 import os
@@ -14,6 +20,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+from ios_varargs import redirect_asm_line
 
 args = sys.argv[1:]
 if not args:
@@ -143,6 +151,7 @@ try:
                 local_syms.add(m_local.group(1))
 
     for line in lines:
+        line = redirect_asm_line(line)
         s = line.strip()
         if any(s.startswith(p) for p in ('.type', '.size', '.aeabi_', '.ident', '.local', '.cfi_')):
             continue
