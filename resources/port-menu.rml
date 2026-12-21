@@ -168,7 +168,7 @@
               <span class="name">UI scale<span class="detail">Scale launcher and overlay elements.</span>
               </span>
               <div class="slider-control">
-                <input type="range" id="scale" min="75" max="150" step="25" value="100" class="range" />
+                <input type="range" id="scale" min="75" max="200" step="25" value="100" class="range" />
                 <span id="scale-val" class="slider-value">100%</span>
               </div>
             </div>

@@ -76,6 +76,16 @@ int main(int argc, char** argv) {
     assert(loaded.scale == 1.0f && loaded.vsync);
     {
         std::ofstream f(config);
+        f << "scale 2\n";
+    }
+    assert(load_preferences(config).scale == 2.0f);  // #146: Interface size reaches 200%
+    {
+        std::ofstream f(config);
+        f << "scale 2.25\n";
+    }
+    assert(load_preferences(config).scale == 1.0f);
+    {
+        std::ofstream f(config);
         f << "render_scale 10\nmsaa 4\nanisotropy 8\nvolume 0.4\nmute 1\nfps 1\nfilter_mode "
              "2\nbackend 2\n";
     }

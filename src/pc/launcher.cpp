@@ -659,7 +659,7 @@ class Launcher final : public Rml::EventListener {
         else if (id == "resolution")
             prefs.render_scale = std::clamp(prefs.render_scale + direction, 0.0f, 10.0f);
         else if (id == "scale") {
-            prefs.scale = std::clamp(prefs.scale + direction * 0.25f, 0.75f, 1.5f);
+            prefs.scale = std::clamp(prefs.scale + direction * 0.25f, 0.75f, 2.0f);
             aurora::rmlui::set_ui_scale(prefs.scale);
         } else
             return;
@@ -896,7 +896,7 @@ class Launcher final : public Rml::EventListener {
             refresh_settings();
             element("fps")->Focus();
         } else if (id == "scale") {
-            prefs.scale = prefs.scale >= 1.5f ? 0.75f : prefs.scale + 0.25f;
+            prefs.scale = prefs.scale >= 2.0f ? 0.75f : prefs.scale + 0.25f;
             aurora::rmlui::set_ui_scale(prefs.scale);
             save();
             refresh_settings();
@@ -1019,7 +1019,7 @@ public:
                 notice();
             } else if (id == "scale") {
                 prefs.scale =
-                    std::clamp(event.GetParameter<float>("value", 100.0f) / 100.0f, 0.75f, 1.5f);
+                    std::clamp(event.GetParameter<float>("value", 100.0f) / 100.0f, 0.75f, 2.0f);
                 text("scale-val", std::to_string(int(prefs.scale * 100 + 0.5f)) + "%");
                 aurora::rmlui::set_ui_scale(prefs.scale);
             } else
@@ -2031,7 +2031,7 @@ public:
         else if (id == "fps")
             prefs.fps = !prefs.fps;
         else if (id == "scale") {
-            prefs.scale = prefs.scale >= 1.5f ? 0.75f : prefs.scale + 0.25f;
+            prefs.scale = prefs.scale >= 2.0f ? 0.75f : prefs.scale + 0.25f;
             aurora::rmlui::set_ui_scale(prefs.scale);
         } else if (id == "port-check-update") {
             pc::updater::check_for_updates_async(true);
@@ -2059,7 +2059,7 @@ public:
             prefs.render_scale = std::clamp(float(int(value + 0.5f)), 0.0f, 10.0f);
             resize_pending = true;
         } else if (id == "scale") {
-            prefs.scale = std::clamp(value / 100.0f, 0.75f, 1.5f);
+            prefs.scale = std::clamp(value / 100.0f, 0.75f, 2.0f);
             aurora::rmlui::set_ui_scale(prefs.scale);
         } else
             return;
@@ -2096,7 +2096,7 @@ public:
             prefs.render_scale = std::clamp(prefs.render_scale + direction, 0.0f, 10.0f);
             resize_pending = true;
         } else if (id == "scale") {
-            prefs.scale = std::clamp(prefs.scale + direction * 0.25f, 0.75f, 1.5f);
+            prefs.scale = std::clamp(prefs.scale + direction * 0.25f, 0.75f, 2.0f);
             aurora::rmlui::set_ui_scale(prefs.scale);
         } else {
             if (direction < 0)

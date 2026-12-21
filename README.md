@@ -202,7 +202,7 @@ is open.
 
 - Display: fullscreen/windowed and VSync apply immediately. `MELEE_VSYNC`
   overrides the saved preference.
-- Internal resolution and UI scale are sliders. UI scale covers 75% to 150%.
+- Internal resolution and UI scale are sliders. UI scale covers 75% to 200%, on top of the display's own scaling.
 - Post-processing picks the presentation shader and applies immediately.
 - Anti-aliasing and anisotropic filtering apply on the next launch. MSAA offers
   only off and 4x because WebGPU guarantees sample counts 1 and 4.
