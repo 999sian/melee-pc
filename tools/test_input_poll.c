@@ -28,6 +28,7 @@ void pc_log_line(const char* fmt, ...) {
     (void)fmt;
 }
 void pc_gcadapter_poll(void) {}
+void pc_dsu_poll(void) {}
 uint64_t pc_gcadapter_report_count(void) {
     return 0;
 }
