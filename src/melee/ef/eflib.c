@@ -1039,6 +1039,9 @@ int efLib_Cb_ParticleRender(HSD_Particle* particle)
             particle->life = 1;
         }
     }
+    /* PORT: upstream falls off the end of this int function. psCreate
+     * ignores hookCreate's result, but falling off is UB under -O2. */
+    return 0;
 }
 
 static HSD_PSUserFunc particleCallbacks = { efLib_Cb_ParticleRender, NULL,
