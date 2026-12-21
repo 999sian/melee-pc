@@ -130,6 +130,13 @@ the numbers below link there.
   The game's C is compiled with Homebrew GCC (`scalar_storage_order`), the
   C++ with Apple clang.
 
+**iOS**
+
+- The save-creation crash (#161) is fixed in the build and checked at link
+  time, but not yet confirmed on a device. Please report back on #161.
+- The game's C is cross-compiled with a Linux GCC; Windows ARM64 uses the same
+  approach and has not been audited for the same calling-convention mismatch.
+
 ## Config / save compatibility
 
 - `launcher.cfg` (key/value text in the `melee-pc` preference directory:
