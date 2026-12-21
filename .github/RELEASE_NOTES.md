@@ -133,6 +133,9 @@ the numbers below link there.
 - Some devices close the app at launch before the launcher appears, reported
   on an Honor 200 (Snapdragon 7 Gen 3) and an AYN Odin 2 (#59, #23).
 - Android 9 and devices without Vulkan are not supported (#66).
+- SDL's Android layer moves to SDL 3.5.3 with this release, including its
+  controller and HID handling. It has not been tested on a device yet; report
+  controller or file-picker regressions on the issue tracker.
 
 **macOS**
 
