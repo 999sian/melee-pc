@@ -35,6 +35,10 @@ void pc_log_line(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 typedef union SDL_Event SDL_Event;
 void pc_keyboard_event(const SDL_Event* e);
 void pc_keyboard_apply(void);
+/* Right before a PADRead the game simulates: hands the pads the GC adapter's
+ * and DSU's newest report, merged on port 1 with the keyboard and touch input
+ * the last pc_keyboard_apply computed (issue #174). Game thread only. */
+void pc_pad_before_read(void);
 int pc_get_key_binding(int slot);
 void pc_touch_apply(void);
 

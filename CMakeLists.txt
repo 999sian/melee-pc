@@ -626,7 +626,9 @@ if (NOT ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
         set_tests_properties(f1_bindings PROPERTIES LABELS melee TIMEOUT 30)
         add_test(NAME gcadapter COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_gcadapter.py --build ${CMAKE_BINARY_DIR})
-        set_tests_properties(pad_adapter gcadapter PROPERTIES LABELS melee TIMEOUT 60)
+        add_test(NAME pad_read_timing COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_pad_read_timing.py --build ${CMAKE_BINARY_DIR})
+        set_tests_properties(pad_adapter gcadapter pad_read_timing PROPERTIES LABELS melee TIMEOUT 60)
         add_test(NAME wobble COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_wobble.py)
         set_tests_properties(wobble PROPERTIES LABELS melee TIMEOUT 60)

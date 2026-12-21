@@ -2960,10 +2960,14 @@ static void hitch_test(void) {
 /* Read the latest published hardware state immediately before input is
  * sent. Extra time-sync ticks and rollback must reuse their recorded sample;
  * they must never sample hardware a second time. Physical port zero is the
- * local controller even when matchmaking assigned this peer player two. */
+ * local controller even when matchmaking assigned this peer player two.
+ * This read, not the pad alarm's, is the one the tick simulates (write_head
+ * overwrites the alarm's sample on every port), so it gets the GC adapter's
+ * newest report the same way (pc_pad_before_read, src/pc/keyboard.c). */
 static void capture_local_sample(bool fresh) {
     if (fresh) {
         PADStatus pads[4];
+        pc_pad_before_read();
         PADRead(pads);
         s_raw_last = pads[0];
     }

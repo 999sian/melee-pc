@@ -5,6 +5,9 @@
 #include "rumble.h"
 #include <dolphin/os.h>
 #include <dolphin/pad.h>
+#ifdef TARGET_PC
+#include "pc/pc.h" /* PORT: pc_pad_before_read */
+#endif
 
 HSD_PadStatus default_status_data = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
@@ -66,6 +69,13 @@ void HSD_PadRenewRawStatus(bool err_check)
     PADStatus now[4];
 
     HSD_PadRumbleInterpret();
+#ifdef TARGET_PC
+    /* PORT: the GC adapter and DSU are polled at 1 kHz but reached the pads
+     * only at the frame boundary, whose clock drifts against this alarm's, so
+     * a tick could read the same sample twice or skip one (issue #174).
+     * Publish their newest report for this read (src/pc/keyboard.c). */
+    pc_pad_before_read();
+#endif
     PADRead(now);
     if (err_check) {
         for (i = 0; i < 4; i++) {
