@@ -14,7 +14,8 @@ with tempfile.TemporaryDirectory(prefix="melee-offsets-test-") as directory:
                          ("scope", "ft/kinds/ftCommon/ftCo_ItemScopeStart.c"),
                          ("block", "gr/grkinokoroute.c"),
                          ("throw", "ft/kinds/ftCommon/ftCo_Throw.c"),
-                         ("attack", "ft/ft_0892.c")):
+                         ("attack", "ft/ft_0892.c"),
+                         ("arrow", "it/kinds/itlinkarrow.c")):
         entry = next(e for e in entries if e["file"].endswith("/melee/" + source))
         exe = Path(directory) / case
         subprocess.run(standalone_compile_args(entry) + [

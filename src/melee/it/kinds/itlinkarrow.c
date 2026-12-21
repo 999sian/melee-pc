@@ -6,6 +6,7 @@
 #include <melee/db/db.h>
 #include <melee/ef/efsync.h>
 #include <melee/ft/ftlib.h>
+#include <melee/ft/inlines.h> /* PORT: itLinkArrow_ForgetOwnerArrow */
 #include <melee/ft/kinds/ftCommon/ftCo_Guard.h>
 #include <melee/ft/kinds/ftKirby/ftkirby.h>
 #include <melee/ft/kinds/ftLink/ftlinkspecialn.h>
@@ -381,6 +382,38 @@ static void inline itLinkarrow_UnkMotion1_Anim_inline_s_2(HSD_GObj* gobj,
     HSD_JObjSetScale(jobj, &scale);
 }
 
+/* PORT: when the held arrow destroys itself because its owner stopped
+ * drawing the bow, upstream clears only the arrow's own owner link (xE0), so
+ * Logic98_Destroyed then skips ftLk_SpecialN_UnsetArrow and the fighter keeps
+ * pointing at the freed arrow. The next bow use (isDrawn) only spawns an
+ * arrow when that pointer is NULL, so it reuses the dangling one, and
+ * doEndColl or the damage callback crash in itLinkArrow_802A850C /
+ * it_802A8330 (#195). Drop the fighter's pointer too, but only while it
+ * still names this arrow. */
+static void itLinkArrow_ForgetOwnerArrow(HSD_GObj* gobj, Item* item)
+{
+    Fighter* fp = GET_FIGHTER(item->xDD4_itemVar.linkarrow.xE0);
+    if (fp == NULL) {
+        return;
+    }
+    switch (item->kind) {
+    case It_Kind_Link_Arrow:
+    case It_Kind_CLink_Arrow:
+        if (fp->u.lk.arrow_gobj == gobj) {
+            ftLk_SpecialN_UnsetArrow(item->xDD4_itemVar.linkarrow.xE0);
+        }
+        break;
+    case It_Kind_Kirby_CLinkArrow:
+    case It_Kind_Kirby_LinkArrow:
+        if (fp->u.kb.x74 == gobj) {
+            ftKb_SpecialNLk800FB418(item->xDD4_itemVar.linkarrow.xE0);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 bool itLinkarrow_UnkMotion0_Anim(HSD_GObj* gobj)
 {
     Item* item;
@@ -394,6 +427,7 @@ bool itLinkarrow_UnkMotion0_Anim(HSD_GObj* gobj)
                 if (ftLk_SpecialN_IsActiveAnd2071b6(
                         item->xDD4_itemVar.linkarrow.xE0) != 0)
                 {
+                    itLinkArrow_ForgetOwnerArrow(gobj, item);
                     item->xDD4_itemVar.linkarrow.xE0 = NULL;
                     return true;
                 }
@@ -403,6 +437,7 @@ bool itLinkarrow_UnkMotion0_Anim(HSD_GObj* gobj)
                 if (ftKb_SpecialNLk800FB470(
                         item->xDD4_itemVar.linkarrow.xE0) != 0)
                 {
+                    itLinkArrow_ForgetOwnerArrow(gobj, item);
                     item->xDD4_itemVar.linkarrow.xE0 = NULL;
                     return true;
                 }
