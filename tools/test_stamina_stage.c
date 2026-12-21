@@ -38,7 +38,7 @@ int main(void) {
     audio_stage = -99;
     gm_801B927C(&state);
     assert(audio_stage == 4);
-    assert(save_data.modes.vs_stamina.start.rules.stkind == 4 && loads == 1);
+    assert(save_data.modes.table[GmVsMode_Stamina].start.rules.stkind == 4 && loads == 1);
     sss.force_stage_id = 31; /* automatic selection resolves into rules too */
     sss.vs.start.rules.stkind = 31;
     gm_801B927C(&state);

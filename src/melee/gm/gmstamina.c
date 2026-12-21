@@ -89,7 +89,12 @@ void gm_801B927C(GameModeState* state)
         *vs = sss->vs;
 
         lbAudioAx_80026F2C(0x18);
-        lbAudioAx_8002702C(8, lbAudioAx_80026EBC(sss->force_stage_id));
+        /* PORT: upstream passes sss->force_stage_id, which is -1 unless a
+         * stage was forced. The unsigned StKind index then reads ~4 GB
+         * past stage_id_map on a 64-bit host (on GameCube it wrapped to
+         * a harmless [-1]). Stage select copies a forced stage into the
+         * rules too, so read the picked stage there, as VS Melee does. */
+        lbAudioAx_8002702C(8, lbAudioAx_80026EBC(vs->start.rules.stkind));
         lbAudioAx_80027168();
         return;
     }
