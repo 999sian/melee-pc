@@ -21,6 +21,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <unistd.h>
 #include <wchar.h>
 
@@ -270,6 +273,11 @@ static int aborts(int which) {
     fflush(NULL);
     const pid_t pid = fork();
     if (pid == 0) {
+#ifdef __linux__
+        /* No core dump for the expected abort: with systemd-coredump each one
+         * is captured and stored, which under load took past the timeout. */
+        prctl(PR_SET_DUMPABLE, 0);
+#endif
         s_chk_case = which;
         chk_overflow();
         _exit(0);
