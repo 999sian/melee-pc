@@ -211,6 +211,44 @@ static void merge_pad(PADStatus* st, const PADStatus* in) {
         st->triggerRight = in->triggerRight;
 }
 
+/* Port 1's keyboard and touch input as the last frame boundary computed it.
+ * Computing it consumes the keyboard latch and touch's own (touch.c), so the
+ * read-time refresh (pc_pad_before_read) merges the polled controllers on top
+ * of this copy rather than computing it again. */
+static PADStatus s_local_st;
+static bool s_local_active;
+static bool s_published0;
+
+/* Port 1 carries a real GC-adapter controller and a DSU controller too
+ * (gcadapter.c and dsu.c leave this slot to us). Keyboard/touch layer on
+ * top: dominant stick, OR buttons, max triggers -- the same merge aurora
+ * does for virtual pads. Clear once when every source goes quiet so a
+ * released button does not stick. Call with s_key_mutex held. */
+static void publish_port0_locked(void) {
+    PADStatus st = s_local_st;
+    bool any_active = s_local_active;
+    PADStatus pad_st;
+    if (pc_gcadapter_status(0, &pad_st)) {
+        merge_pad(&st, &pad_st);
+        any_active = true;
+    }
+    if (pc_dsu_status(0, &pad_st)) {
+        merge_pad(&st, &pad_st);
+        any_active = true;
+    }
+
+    if (any_active) {
+        if (s_trace) {
+            trace_locked(&st);
+        }
+        PADSetVirtualStatus(0, &st);
+        s_published0 = true;
+    } else if (s_published0) {
+        PADClearVirtualStatus(0);
+        s_published0 = false;
+    }
+}
+
 /* Merge the three sources - polled SDL keyboard state (focus-gated), fifo keys
  * and the latch - into port 0's virtual pad. Call with s_key_mutex held. */
 static void publish_locked(void) {
@@ -301,39 +339,18 @@ static void publish_locked(void) {
         any_active = true;
     }
 
-    /* Port 1 carries a real GC-adapter controller and a DSU controller too
-     * (gcadapter.c and dsu.c leave this slot to us). Keyboard/touch layer on
-     * top: dominant stick, OR buttons, max triggers -- the same merge aurora
-     * does for virtual pads. Clear once when every source goes quiet so a
-     * released button does not stick. */
-    PADStatus pad_st;
-    if (pc_gcadapter_status(0, &pad_st)) {
-        merge_pad(&st, &pad_st);
-        any_active = true;
-    }
-    if (pc_dsu_status(0, &pad_st)) {
-        merge_pad(&st, &pad_st);
-        any_active = true;
-    }
-
-    static bool s_published0;
-    if (any_active) {
-        if (s_trace) {
-            trace_locked(&st);
-        }
-        PADSetVirtualStatus(0, &st);
-        s_published0 = true;
-    } else if (s_published0) {
-        PADClearVirtualStatus(0);
-        s_published0 = false;
-    }
+    s_local_st = st;
+    s_local_active = any_active;
+    publish_port0_locked();
 }
 
 /* Frame boundary, on the thread that pumps SDL events (pc_frame_boundary,
- * src/pc/vi.c). This is the ONLY writer of port 0's virtual pad, and it runs
- * exactly once per frame, right after the pump: SDL's keyboard array only
- * changes when the main thread pumps events, so nothing between two frame
- * boundaries can be observed here that the boundary cannot observe. A 1 kHz
+ * src/pc/vi.c). This is the ONLY place port 1's keyboard and touch input is
+ * computed (pc_pad_before_read below only merges the polled controllers on
+ * top of it again), and it runs exactly once per frame, right after the
+ * pump: SDL's keyboard array only changes when the main thread pumps events,
+ * so nothing between two frame boundaries can be observed here that the
+ * boundary cannot observe. A 1 kHz
  * poll used to call this too (src/pc/input_poll.c, deleted): it re-published
  * identical bytes 16 times a frame into state PADRead merges unlocked, and it
  * cleared the sub-frame latch 1 ms after a press, so what the simulation saw
@@ -355,5 +372,27 @@ void pc_keyboard_apply(void) {
         }
     }
     publish_locked();
+    unlock_keys();
+}
+
+/* Right before each PADRead whose result the game simulates: the pad alarm's
+ * (HSD_PadRenewRawStatus, src/sysdolphin/baselib/controller.c) and netplay's
+ * local sample (capture_local_sample, src/pc/net.c). Game thread only, like
+ * the frame boundary.
+ *
+ * Melee samples the pads on its own 1/60 s alarm, delivered whenever the game
+ * thread re-enables interrupts, and runs one tick per sample. That clock
+ * drifts against the frame boundary's, so with the GC adapter and DSU
+ * published only at the boundary, two reads between two boundaries saw the
+ * same report and a boundary with no read lost one: a one-frame input such
+ * as a pivot came out as a dashback, or not at all (issue #174). Publishing
+ * the newest report the 1 kHz thread has here gives every read its own
+ * sample. Keyboard and touch are not read again: they change only at the
+ * pump, and computing them consumes their latches, so a press shorter than a
+ * frame would be lost. Port 1 merges onto the copy the boundary kept. */
+void pc_pad_before_read(void) {
+    pc_gcadapter_apply();
+    lock_keys();
+    publish_port0_locked();
     unlock_keys();
 }

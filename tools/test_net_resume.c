@@ -393,6 +393,8 @@ u32 PADRead(PADStatus* pads) {
     return 0;
 }
 
+void pc_pad_before_read(void) {}
+
 void PADControlMotor(u32 chan, u32 cmd) {
     (void)chan;
     (void)cmd;

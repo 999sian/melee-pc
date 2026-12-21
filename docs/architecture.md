@@ -53,8 +53,11 @@ Melee itself is single-threaded: the game loop runs on the main thread and
   (`extern/aurora/lib/gfx/pipeline_cache.cpp`).
 - aurora's DVD layer reads on its own thread with 2-4 preloader threads for
   block decompression of `.ciso`/`.rvz` images.
-- `src/pc/input_poll.c` samples keyboard and touch state at 1000 Hz on a
-  high-priority SDL thread, independent of the 60 Hz game loop.
+- `src/pc/input_poll.c` polls SDL gamepads, the GC adapter and DSU controllers
+  at 1000 Hz on a high-priority SDL thread, independent of the 60 Hz game loop.
+  The game thread hands the pads the adapter's and DSU's newest report right
+  before each `PADRead` the game simulates (`pc_pad_before_read`); keyboard and
+  touch are read once per frame, at the frame boundary.
 - `src/pc/audio.c` mixes in a 5 ms callback; voice parameters are protected by a
   recursive `s_audio_mutex`. Interrupt disables are limited to the synth tick.
 - `src/pc/file_cache.cpp` pre-warms core fighter, stage and menu archives on a
