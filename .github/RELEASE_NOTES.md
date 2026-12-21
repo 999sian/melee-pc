@@ -16,25 +16,47 @@ English (UK) text.
 
 ## Highlights
 
-- Fixed the Adventure mode Mushroom Kingdom crash when blocks are hit (#144).
-- Fixed macOS bundles missing transitive `@rpath` libraries, including
-  `libbrotlicommon.1.dylib`, which could prevent the app from launching (#145).
-- Fixed coloured bars at the top left of widescreen fights when off-screen
-  fighter magnifiers are drawn. Verified on Linux/Vulkan in Kongo Jungle and
-  Onett; Windows/Direct3D hardware verification is still pending.
+- **Kirby crash fixed.** Kirby wearing the Donkey Kong, Jigglypuff, Mewtwo or
+  Falco copy ability crashed as soon as he took knockback (#147). This was the
+  cause of most v0.4.2 access-violation crash reports (#178, #179, #180, #184,
+  #190, #191, #193).
+- **Adventure mode:** Ice Climbers now appear on Icicle Mountain (#150, #181),
+  and an enemy dropping a trophy no longer crashes the game (#149).
+- **Crash fixes:** Stamina Mode when a stage is picked (#169), Link's bow and
+  arrow (#195), Kirby's Chef sausages (#158), Kirby's up and back throws
+  freezing mid-air (#151), and saving on iOS (#161).
+- **New settings:** C-stick attacks in single-player modes (Gameplay, off by
+  default, #167); a DSU (Cemuhook) client for NSO GC Driver, DS4Windows and
+  other DSU servers (Controls, off by default, #139); Interface size up to
+  200%, and the launcher now sizes correctly on HiDPI displays (#154, #146).
+- **Upstream sync:** the decompilation is synced to doldecomp/melee
+  `cf1955f4c` (31 commits), aurora to `f77492f` (43 commits: a new present
+  path, controller profiles and GX fixes), and SDL to its 3.5 development
+  head.
 
 ## Fixes
 
-- Replaced GameCube byte-offset overlays with native field access for
-  Mushroom Kingdom block objects, Multi-Man Melee record initialization, and
-  Super Scope charge resets. This avoids invalid pointers, missing records,
-  and writes into unrelated CPU state on 64-bit hosts (#144).
-- macOS packaging now resolves and bundles transitive `@rpath` dependencies
-  and rejects bundles with missing libraries before publishing (#145).
-- Magnifier capture cameras now copy and clear their whole temporary viewport,
-  preserving fighter proportions and preventing leftover depth from hiding
-  parts of the stage. Added a regression test for original, widescreen and
-  ultrawide framebuffer aspects.
+- Graphics: textures drawn from a stale EFB copy, such as Jigglypuff's eyes on
+  Big Blue (#157, #156); the line behind the winner on the results screen (#153, #130);
+  Ganondorf's Warlock Punch glow turning green (#160); Kirby's Falcon and
+  Ganondorf hats untextured during the punch (#159).
+- Gameplay: Coin Battle and the Spare Change event's coins can be collected
+  again (#168, #162); a fighter's move ID was byte-swapped on little-endian
+  hosts, so, e.g., Samus's bomb could hit her while shielding (#152).
+- Menus: the Name Entry screen animates out and disappears after B (#148); in
+  the F1 menu, Up and Down wrap within a settings page instead of leaving it
+  (#143).
+- Browser: no hang leaving stage select (#166); audio through an AudioWorklet
+  and the browser's preferred canvas format (#165); controllers read after the
+  frame's pacing sleep, about a frame less input lag (#164); a microsecond
+  clock for SDL and a fixed ARQ in-flight count (#163).
+- iOS: the game code's `printf`-style calls no longer cross the GCC/Clang
+  calling-convention boundary, which crashed creating a save (#161). A
+  link-time check keeps new ones from slipping back.
+- A failed assert or panic is now written to `melee-pc.log`; before, the game
+  exited with code 3 and nothing in the log (#189).
+- The Stamina stage test, which would have caught #169, is back in the test
+  suite; new regression tests cover #151, #152 and #195.
 
 ## Known issues
 
@@ -43,7 +65,8 @@ the numbers below link there.
 
 **All platforms**
 
-- Rendering artifacts and Kirby grab/throw behaviour remain under investigation (#130).
+- A crash on the results screen with four Mr. Game & Watch is under
+  investigation (#188).
 - Online play is a prototype. LAN Play, Direct Connect, Unranked and Ranked are
   implemented and rendezvous through the public DHT, but pairing across two
   NATs in general and live ranked acceptance are unproven, and cross-platform simulation
@@ -92,8 +115,9 @@ the numbers below link there.
 
 **Android**
 
-- Battle rendering is reported blank unless paused on Pixel 9 Pro (#129).
-  This release does not yet have a verified fix for that device.
+- Battle rendering is reported blank unless paused on Pixel 9 Pro (#129) and
+  on Snapdragon 8 Gen 1 / Adreno 730-740 phones (#172). This release does not
+  yet have a verified fix for those devices.
 - Startup or Play-button crashes remain reported on Retroid Pocket 6 and
   AYN Odin 2 (#136, #137); device logs and hardware verification are outstanding.
 - Some devices close the app at launch before the launcher appears, reported
@@ -114,8 +138,12 @@ the numbers below link there.
   keys are ignored and missing keys take their defaults.
 - Memory cards are Dolphin-compatible `.gci` files and are unchanged by this
   release.
-- Gamepad bindings live in aurora's per-device `.controller` files next to
-  `launcher.cfg`.
+- Gamepad bindings now live in aurora's `input.json` next to `launcher.cfg`.
+  On first launch, v0.4.x per-device `.controller` files are imported into it
+  and then deleted, so going back to v0.4.x resets custom bindings; copy the
+  `.controller` files somewhere first if you may downgrade.
+- New `launcher.cfg` keys: `cstick_1p` and `dsu` (both default off); the
+  Interface size (`scale`) range is now 75% to 200%.
 - The pipeline cache (`pipeline_cache.db` in the same directory) is rebuilt as
   needed; deleting it only costs first-use shader stutter.
 
@@ -173,6 +201,9 @@ settings overlay.
 ## Contributors
 
 ### Project Contributors
+- **@dankt0** — v0.5.0: the Kirby copy-ability crash, Adventure mode, Coin Battle, move-ID, Name Entry, EFB-copy, lighting and browser hang fixes, and the C-stick and HiDPI launcher options (#147-#160, #166-#168).
+- **@AviKndr** — v0.5.0 browser fixes: SDL clock, ARQ, input latency, AudioWorklet audio and canvas format (#163, #164, #165).
+- **@NitrosGits** — DSU (Cemuhook) client (#139).
 - **@forkyfoo** — Mushroom Kingdom, Multi-Man Melee and Super Scope 64-bit fixes (#144), and macOS library bundling fix (#145).
 - **@999sian** — Project Lead, Phase 1 features, multi-core optimizations, file cache, Android & Windows porting, and stability fixes.
 - **@theofficialgman** — Linux aarch64 (ARM64) support, Nod aarch64 prebuilts, 4-core & ARM scheduling optimizations (#44, #47).
@@ -186,6 +217,11 @@ settings overlay.
 
 ### Community Testers & Issue Reporters
 Special thanks to our community members whose detailed bug reports and reproduction steps directly helped diagnose and resolve issues in these releases:
+- **@somekindawizard** (root cause of the iOS save crash, #161)
+- **@ohylli** (#143, #169)
+- **@TheOGNavi** (#180, #181)
+- **@vertanom** (#195)
+- v0.5.0 reports: @Twilo511 (#130), @1HitKilobyte (#146), @clintosfan and @cl00st (#161), @RafaelTrepaUnCarballo (#162), @juanpalz191-jpg (#178), @Nensan90 (#179), @masnuelol (#184), @frostyice929-glitch (#189), @LegendLine (#190), @theguycanfly (#191), @DavidRM281 (#193)
 - **@jennywakeman-xj9** (#30, #31, #32, #33, #34, #35, #36, #38, #39, #51, #53, #54, #55, #56, #57, #58)
 - **@omega-tuna** (#48)
 - **@VTuberSkye** (#45)
