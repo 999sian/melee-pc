@@ -448,25 +448,20 @@ void OSReport(const char* msg, ...) {
 }
 
 void OSPanic(const char* file, int line, const char* msg, ...) {
+    char buf[1024];
     va_list args;
     va_start(args, msg);
-#if defined(__ANDROID__)
-    char buf[1024];
     vsnprintf(buf, sizeof(buf), msg, args);
+    va_end(args);
+#if defined(__ANDROID__)
     __android_log_print(ANDROID_LOG_FATAL, "OSPanic", "PANIC %s:%d: %s", file, line, buf);
 #elif defined(__APPLE__)
-    char buf[1024];
-    vsnprintf(buf, sizeof(buf), msg, args);
     os_log_with_type(
         OS_LOG_DEFAULT, OS_LOG_TYPE_FAULT, "[Melee PANIC] %s:%d: %{public}s", file, line, buf);
-    fprintf(stderr, "PANIC %s:%d: %s\n", file, line, buf);
-    fflush(stderr);
-#else
-    fprintf(stderr, "PANIC %s:%d: ", file, line);
-    vfprintf(stderr, msg, args);
-    fputc('\n', stderr);
-    fflush(stderr);
 #endif
-    va_end(args);
+    /* stderr and melee-pc.log. The crash handler only sees hardware faults, so
+     * without this an assert or panic ended the game with exit code 3 and
+     * nothing in the log to say where (#189). */
+    pc_log_line("PANIC %s:%d: %s", file, line, buf);
     abort();
 }
