@@ -10,7 +10,9 @@ def releaseKeystore = System.getenv('MELEE_KEYSTORE_FILE') ?
 
 android {
     namespace 'dev.melee.game'
-    compileSdk 34
+    // SDL 3.5's Java (org/libsdl/app) calls Android 15/16 HDR APIs behind
+    // SDK_INT checks, so it needs API 36 to compile. targetSdk stays 34.
+    compileSdk 36
 
     defaultConfig {
         applicationId 'dev.melee.game'
