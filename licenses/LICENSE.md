@@ -47,6 +47,8 @@ The full text is in [`COPYING`](COPYING).
 ## 3. Third-party components
 
 - `extern/aurora/` — aurora, MIT. See `extern/aurora/LICENSE`.
+- `src/pc/libc/pc_vsnprintf.c` — adapted from musl libc's
+  `src/stdio/vfprintf.c`, MIT. See `src/pc/libc/LICENSE`.
 - `resources/font.ttf`, `resources/font-bold.ttf` — Liberation Sans, SIL Open
   Font License. See `resources/FONT-LICENSE.txt`.
 - `platforms/android/app/src/main/java/org/libsdl/` — SDL3, zlib license.

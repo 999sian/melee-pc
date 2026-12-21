@@ -50,6 +50,12 @@ Bug classes that keep coming back when bringing up a new scene:
   (Android, iOS, Windows ARM64) builds the game with `aarch64-linux-gnu-gcc`.
   The build passes `-fsigned-char` to all first-party targets; without it
   `char x = -1; if (x < 5)` (ifPrize's intro counter) never counts on ARM.
+- On iOS that Linux GCC also passes variadic arguments in registers and makes
+  `va_list` a struct, while Apple's ABI puts them on the stack and makes
+  `va_list` a `char*`. A game call into an Apple or `src/pc` variadic read
+  garbage (#161, the memory-card `sprintf`). The build redirects those calls
+  to GCC-compiled stand-ins and checks the link
+  ([building.md](building.md#ios)).
 
 Tag every such divergence from upstream with a `/* PORT: ... */` comment
 (see [CODING_STYLE.md](../CODING_STYLE.md#tagging-porting-divergences)).

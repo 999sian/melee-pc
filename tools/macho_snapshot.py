@@ -45,6 +45,8 @@ class MachO:
         if position != 32+size:
             raise ValueError('inconsistent Mach-O load command size')
         self.commons = []
+        # External symbols this image imports and defines (tools/ios_varargs.py).
+        self.imports, self.exports = set(), set()
         if symtab is None:
             # An empty translation unit (e.g. ftCo_BuryWait.c) has no symbols,
             # so clang emits no LC_SYMTAB. There is nothing to verify and
@@ -66,8 +68,12 @@ class MachO:
                 continue
             if kind & 0x0e == 0 and value:
                 self.commons.append(name)
+            elif kind & 0x0e == 0 and kind & 0x01:  # N_UNDF | N_EXT
+                self.imports.add(name)
             if kind & 0x0e in (0x0e, 0x02):
                 self.symbols[name] = value
+                if kind & 0x01:
+                    self.exports.add(name)
 
     @staticmethod
     def name(raw):
