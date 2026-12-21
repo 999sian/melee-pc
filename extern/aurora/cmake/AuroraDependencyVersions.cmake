@@ -18,8 +18,8 @@ _aurora_dependency_version(AURORA_DAWN_VERSION "v20260807.225922" "Dawn prebuilt
 _aurora_dependency_version(AURORA_DAWN_REF "1155e0ed531126f33a1279afa029349651ca1c93" "Dawn commit ref (https://github.com/encounter/dawn)"
         "9aa45f938d4b36626722bbfdc2f18447179337e6" "13abc3bc8ea2d3c2050f9e77a12d012108ceee24" "266c1cf8de969a364afa4fa49311631fc99a881e") # Previous versions
 # ponytail: prebuilt only serves aurora's `auto` provider on Windows; melee-pc packages every target with provider=vendor so SDL comes from AURORA_SDL3_REF
-_aurora_dependency_version(AURORA_SDL3_VERSION "3.4.10" "SDL3 prebuilt version tag (https://github.com/encounter/sdl3-build/releases)" "3.4.16") # Previous versions
+_aurora_dependency_version(AURORA_SDL3_VERSION "3.4.20" "SDL3 prebuilt version tag (https://github.com/encounter/sdl3-build/releases)" "3.4.16" "3.4.10") # Previous versions
 # melee-pc: tracks libsdl-org/SDL main (3.5 development head), not a release tag
-_aurora_dependency_version(AURORA_SDL3_REF "a419debd293f53dcd19b2daba1eb064c7145533e" "SDL3 commit ref (https://github.com/libsdl-org/SDL)" "1ce4c5bc2916702e8e0f6df1f612dbd8633011da" "refs/tags/release-3.4.10" "refs/tags/release-3.4.16") # Previous versions
+_aurora_dependency_version(AURORA_SDL3_REF "03fdc8b66147db0ebfef0b6fb6ea052d004c91b0" "SDL3 commit ref (https://github.com/libsdl-org/SDL)" "1ce4c5bc2916702e8e0f6df1f612dbd8633011da" "a419debd293f53dcd19b2daba1eb064c7145533e" "refs/tags/release-3.4.10" "refs/tags/release-3.4.16" "refs/tags/release-3.4.20") # Previous versions
 _aurora_dependency_version(AURORA_NOD_VERSION "v2.0.0-alpha.12" "nod version tag (https://github.com/encounter/nod/releases)"
         "v2.0.0-alpha.10" "v2.0.0-alpha.11") # Previous versions

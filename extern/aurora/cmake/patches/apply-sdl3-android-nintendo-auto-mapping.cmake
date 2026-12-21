@@ -63,10 +63,21 @@ if (_already_patched GREATER_EQUAL 0)
 endif ()
 
 string(FIND "${_contents}" "${_old_block}" _old_pos)
-if (_old_pos LESS 0)
-  message(FATAL_ERROR "Failed to apply SDL3 Android Nintendo auto-mapping patch")
+if (_old_pos GREATER_EQUAL 0)
+  string(REPLACE "${_old_block}" "${_new_block}" _contents "${_contents}")
+else ()
+  # melee-pc: SDL main (3.5) changed the Joy-Con mapping strings inside the block
+  # but kept the vendor-only condition, so non-Joy-Con Nintendo pads still get no
+  # auto-mapping. Narrow just the condition and keep the body as a plain block.
+  set(_old_intro [=[
+    if (vendor == USB_VENDOR_NINTENDO) {
+        if (product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_LEFT || product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_RIGHT) {
+]=])
+  string(FIND "${_contents}" "${_old_intro}" _old_pos)
+  if (_old_pos LESS 0)
+    message(FATAL_ERROR "Failed to apply SDL3 Android Nintendo auto-mapping patch")
+  endif ()
+  string(REPLACE "${_old_intro}" "${_new_intro}        {\n" _contents "${_contents}")
 endif ()
-
-string(REPLACE "${_old_block}" "${_new_block}" _contents "${_contents}")
 file(WRITE "${_sdl_gamepad}" "${_contents}")
 message(STATUS "Applied SDL3 Android Nintendo auto-mapping patch")

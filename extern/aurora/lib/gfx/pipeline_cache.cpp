@@ -1485,9 +1485,10 @@ static void stop_pipeline_cache_writer() {
   g_pipelineCacheWriteQueue.clear();
 }
 
-PipelineRef find_pipeline(const clear::PipelineConfig& config, const RenderTargetLayout& layout) {
+PipelineRef find_pipeline(const clear::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking) {
   remember_pipeline_config(ShaderType::Clear, config, current_frame(), true);
-  return resolve_pipeline(ShaderType::Clear, config, layout, PipelinePriority::Normal);
+  return resolve_pipeline(ShaderType::Clear, config, layout,
+                          blocking ? PipelinePriority::Blocking : PipelinePriority::Normal);
 }
 
 /* A GX draw whose pipeline is still compiling is skipped (Wiicompiled's
@@ -1512,10 +1513,10 @@ void select_hybrid_pipeline(gx::PipelineConfig& config, const RenderTargetLayout
   if (!get_pipeline(specialized, ready)) config = family;
 }
 
-PipelineRef find_pipeline(const gx::PipelineConfig& config, const RenderTargetLayout& layout) {
+PipelineRef find_pipeline(const gx::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking) {
   remember_pipeline_config(ShaderType::GX, config, current_frame(), true);
   return resolve_pipeline(ShaderType::GX, config, layout,
-                          g_pipelineSync ? PipelinePriority::Blocking : PipelinePriority::Normal);
+                          blocking || g_pipelineSync ? PipelinePriority::Blocking : PipelinePriority::Normal);
 }
 
 #ifdef AURORA_ENABLE_RMLUI

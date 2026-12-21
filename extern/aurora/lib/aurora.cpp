@@ -8,6 +8,8 @@
 #include "gfx/resources.hpp"
 #include "gfx/pipeline_cache.hpp"
 #include "gfx/frame.hpp"
+#include "gfx/efb.hpp"
+#include "gfx/present_target.hpp"
 #include "gfx/recording.hpp"
 #include "gfx/render_worker.hpp"
 #include "gx/command_processor.hpp"
@@ -28,9 +30,12 @@
 #include "internal.hpp"
 #include "thread.hpp"
 #include "window.hpp"
+#include "input/lifecycle.hpp"
 
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_init.h>
 #include <magic_enum.hpp>
+#include <mutex>
 
 #include "system_info.hpp"
 #include "tracy/Tracy.hpp"
@@ -47,23 +52,17 @@ constexpr Module Log{"aurora"};
 // GPU
 using webgpu::g_device;
 using webgpu::g_queue;
-using webgpu::g_surface;
 
-uint32_t clamp_scissor_coord(double value, uint32_t maximum) noexcept {
-  if (!std::isfinite(value)) {
-    return 0;
+gx::fifo::ProcessingMode to_fifo_processing_mode(AuroraGxProcessingMode mode) noexcept {
+  switch (mode) {
+  case GX_PROCESSING_INLINE:
+    return gx::fifo::ProcessingMode::Inline;
+  case GX_PROCESSING_DRAIN:
+    return gx::fifo::ProcessingMode::Drain;
+  case GX_PROCESSING_THREAD:
+  default:
+    return gx::fifo::ProcessingMode::Thread;
   }
-  return static_cast<uint32_t>(std::clamp(value, 0.0, static_cast<double>(maximum)));
-}
-
-void set_present_viewport(const wgpu::RenderPassEncoder& pass, const gfx::Viewport& viewport, uint32_t surfaceWidth,
-                          uint32_t surfaceHeight) noexcept {
-  pass.SetViewport(viewport.left, viewport.top, viewport.width, viewport.height, viewport.znear, viewport.zfar);
-  const auto scissorX = clamp_scissor_coord(std::floor(viewport.left), surfaceWidth);
-  const auto scissorY = clamp_scissor_coord(std::floor(viewport.top), surfaceHeight);
-  const auto scissorRight = clamp_scissor_coord(std::ceil(viewport.left + viewport.width), surfaceWidth);
-  const auto scissorBottom = clamp_scissor_coord(std::ceil(viewport.top + viewport.height), surfaceHeight);
-  pass.SetScissorRect(scissorX, scissorY, scissorRight - scissorX, scissorBottom - scissorY);
 }
 #endif
 
@@ -127,7 +126,32 @@ constexpr const char* backend_name(AuroraBackend backend) noexcept {
   return "?";
 }
 
+std::mutex g_surfaceChangeMutex;
 bool g_initialFrame = false;
+bool g_gamepadInitialized = false;
+#ifdef AURORA_ENABLE_GX
+bool g_imguiFrame = false;
+
+void initialize_ui(const AuroraWindowSize& size) {
+  if (gfx::xfb_target() == gfx::InvalidPresentTarget) {
+    return;
+  }
+
+  if (!imgui::is_initialized() && (window::get_sdl_window() || g_config.imGuiInitCallback)) {
+    imgui::create_context();
+    if (g_config.imGuiInitCallback) {
+      g_config.imGuiInitCallback(&size);
+    }
+    imgui::initialize();
+  }
+
+#ifdef AURORA_ENABLE_RMLUI
+  if (!rmlui::is_initialized()) {
+    rmlui::initialize(size);
+  }
+#endif
+}
+#endif
 
 AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexcept {
   g_config = config;
@@ -160,58 +184,66 @@ AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexce
   if (g_config.maxTextureAnisotropy == 0) {
     g_config.maxTextureAnisotropy = 16;
   }
+  const bool managedWindow = g_config.surface.type == AURORA_SURFACE_SDL_MANAGED;
+#ifdef AURORA_ENABLE_GX
+  gfx::efb::initialize(g_config.surface);
+#endif
   AURORA_ASSERT(window::initialize(), "Error initializing window");
 
-  g_sdlCustomEventsStart = SDL_RegisterEvents(2);
-  AURORA_ASSERT(g_sdlCustomEventsStart, "Failed to allocate user events: {}", SDL_GetError());
+  g_sdlCustomEventsStart = 0;
+  if (SDL_WasInit(SDL_INIT_EVENTS)) {
+    g_sdlCustomEventsStart = SDL_RegisterEvents(static_cast<int>(window::CustomEvent::End));
+    AURORA_ASSERT(g_sdlCustomEventsStart != static_cast<uint32_t>(-1), "Failed to allocate user events: {}",
+                  SDL_GetError());
+  }
   AURORA_ASSERT(window::initialize_event_watch(), "Error initializing SDL event watch");
 
 #ifdef AURORA_ENABLE_GX
   /* Attempt to create a window using the calling application's desired backend */
   AuroraBackend selectedBackend = config.desiredBackend;
-  bool windowCreated = false;
-  if (selectedBackend != BACKEND_AUTO && window::create_window(selectedBackend)) {
-    if (webgpu::initialize(selectedBackend, config.allowCpuAdapter)) {
-      windowCreated = true;
-    } else {
+  const auto tryBackend = [&](AuroraBackend backend) {
+    if (managedWindow && !window::create_window(backend)) {
+      return false;
+    }
+    if (webgpu::initialize(backend, config.allowCpuAdapter)) {
+      return true;
+    }
+    if (managedWindow) {
       window::destroy_window();
     }
-  }
-
-  if (!windowCreated) {
-    for (const auto backendType : PreferredBackendOrder) {
-      selectedBackend = backendType;
-      if (!window::create_window(selectedBackend)) {
-        continue;
-      }
-      if (webgpu::initialize(selectedBackend, config.allowCpuAdapter)) {
-        windowCreated = true;
+    return false;
+  };
+  bool initialized = selectedBackend != BACKEND_AUTO && tryBackend(selectedBackend);
+  if (!initialized) {
+    for (const auto backend : PreferredBackendOrder) {
+      selectedBackend = backend;
+      if (tryBackend(backend)) {
+        initialized = true;
         break;
-      } else {
-        window::destroy_window();
       }
     }
   }
-
   // A pinned backend that cannot come up silently falls through to the
   // preferred order, and the only trace of that was the per-attempt warnings
   // a few hundred lines earlier. Say it once, plainly, so a log tail still
   // shows the pin was not honoured.
-  if (windowCreated && config.desiredBackend != BACKEND_AUTO && selectedBackend != config.desiredBackend) {
+  if (initialized && config.desiredBackend != BACKEND_AUTO && selectedBackend != config.desiredBackend) {
     Log.warn("Requested backend {} could not be initialized; running on {} instead",
              backend_name(config.desiredBackend), backend_name(selectedBackend));
   }
 
-  AURORA_ASSERT(windowCreated, "Error creating window: {}", SDL_GetError());
+  AURORA_ASSERT(initialized, "Error initializing graphics for surface type {}", static_cast<int>(config.surface.type));
 
   // Initialize SDL_Renderer for ImGui when we can't use a Dawn backend
-  if (webgpu::g_backendType == wgpu::BackendType::Null) {
+  if (managedWindow && webgpu::g_backendType == wgpu::BackendType::Null) {
     AURORA_ASSERT(window::create_renderer(), "Failed to initialize SDL renderer: {}", SDL_GetError());
   }
 #else
   AuroraBackend selectedBackend = BACKEND_NULL;
-  AURORA_ASSERT(window::create_window(BACKEND_NULL), "Error creating window: {}", SDL_GetError());
-  AURORA_ASSERT(window::create_renderer(), "Failed to initialize SDL renderer: {}", SDL_GetError());
+  if (managedWindow) {
+    AURORA_ASSERT(window::create_window(BACKEND_NULL), "Error creating window: {}", SDL_GetError());
+    AURORA_ASSERT(window::create_renderer(), "Failed to initialize SDL renderer: {}", SDL_GetError());
+  }
 #endif
 
   window::show_window();
@@ -223,20 +255,12 @@ AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexce
 
 #ifdef AURORA_ENABLE_GX
   gfx::initialize();
-  gx::fifo::init();
-  imgui::create_context();
+  gx::fifo::init(to_fifo_processing_mode(g_config.gxProcessingMode));
 #endif
   const auto size = window::get_window_size();
   Log.info("Using framebuffer size {}x{} scale {}", size.fb_width, size.fb_height, size.scale);
 #ifdef AURORA_ENABLE_GX
-  if (g_config.imGuiInitCallback != nullptr) {
-    g_config.imGuiInitCallback(&size);
-  }
-  imgui::initialize();
-#endif
-
-#ifdef AURORA_ENABLE_RMLUI
-  rmlui::initialize(size);
+  initialize_ui(size);
 #endif
 
   g_initialFrame = true;
@@ -262,6 +286,9 @@ AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexce
 }
 
 void shutdown() noexcept {
+  if (input::detail::wpad_shutdown) {
+    input::detail::wpad_shutdown();
+  }
 #ifdef AURORA_ENABLE_GX
   gx::fifo::shutdown();
   gfx::render_worker::synchronize();
@@ -272,7 +299,10 @@ void shutdown() noexcept {
   gfx::shutdown();
   webgpu::shutdown();
 #endif
-  gamepad::shutdown();
+  if (g_gamepadInitialized) {
+    gamepad::shutdown();
+  }
+  g_gamepadInitialized = false;
   window::shutdown();
 }
 
@@ -280,38 +310,40 @@ const AuroraEvent* update() noexcept {
   ZoneScoped;
   if (g_initialFrame) {
     g_initialFrame = false;
-    gamepad::initialize();
+    if (window::surface_type() != AURORA_SURFACE_HEADLESS) {
+      gamepad::initialize();
+      g_gamepadInitialized = true;
+    }
   }
-#ifdef AURORA_ENABLE_GX
-  gx::update();
-#endif
-  return window::poll_events();
+  const auto* events = window::poll_events();
+  if (input::detail::wpad_update) {
+    input::detail::wpad_update();
+  }
+  return events;
 }
 
 bool begin_frame() noexcept {
   ZoneScoped;
 #ifdef AURORA_ENABLE_GX
-  {
-    if (!window::is_presentable()) {
-      webgpu::release_surface();
-      return false;
-    }
-    if (window::is_paused()) {
-      return false;
-    }
-    if (!g_surface) {
-      webgpu::refresh_surface(true);
-      if (!g_surface) {
-        return false;
-      }
-    }
+  if (!window::prepare_frame()) {
+    return false;
   }
 
-#ifndef __EMSCRIPTEN__
-  imgui::new_frame(window::get_window_size());
-#endif
+  // Apply pending viewport policy before beginning the frame
+  gx::update();
   if (!gfx::begin_frame()) {
     return false;
+  }
+
+  const auto size = window::get_window_size();
+  initialize_ui(size);
+#ifdef __EMSCRIPTEN__
+  g_imguiFrame = false; // Browser controls live in the launcher.
+#else
+  g_imguiFrame = gfx::efb::applied_state().xfb.state && imgui::is_initialized();
+#endif
+  if (g_imguiFrame) {
+    imgui::new_frame(size);
   }
   gx::fifo::begin_frame();
 #endif
@@ -326,198 +358,38 @@ void end_frame() noexcept {
   gx::fifo::end_frame();
   gx::texture::end_frame();
   gfx::finish();
-#ifdef __EMSCRIPTEN__
-  imgui::DrawData imguiDrawData; // Browser controls live in the launcher.
-#else
-  auto imguiDrawData = imgui::freeze();
-#endif
-
-  const auto& presentSource = webgpu::present_source();
-  const auto viewport = webgpu::calculate_present_viewport(webgpu::g_graphicsConfig.surfaceConfiguration.width,
-                                                           webgpu::g_graphicsConfig.surfaceConfiguration.height,
-                                                           presentSource.size.width, presentSource.size.height);
-
+  imgui::DrawData drawData;
+  if (g_imguiFrame) {
+    drawData = imgui::freeze();
+    g_imguiFrame = false;
+  }
+  const auto efb = gfx::efb::applied_state();
   wgpu::BindGroup rmlBindGroup;
   bool rmlOverlay = false;
-#if AURORA_ENABLE_RMLUI
-  if (rmlui::is_initialized()) {
-    auto rmlFrame = rmlui::record_frame(viewport);
+#ifdef AURORA_ENABLE_RMLUI
+  if (efb.xfb.state && efb.xfb.size.native_fb_width && efb.xfb.size.native_fb_height && rmlui::is_initialized()) {
+    const auto source = gfx::detail::xfb_present_source();
+    const auto viewport = webgpu::calculate_present_viewport(
+        efb.xfb.size.native_fb_width, efb.xfb.size.native_fb_height, source.size.width, source.size.height);
+    auto rmlFrame = rmlui::record_frame(viewport, source);
     rmlBindGroup = std::move(rmlFrame.bindGroup);
     rmlOverlay = rmlFrame.overlay;
   }
 #endif
-
-  gfx::end_frame([rmlBindGroup = std::move(rmlBindGroup), rmlOverlay, viewport,
-                  imguiDrawData = std::move(imguiDrawData)](
-                     wgpu::CommandEncoder& encoder, std::vector<gfx::AfterSubmitCallback> afterSubmitCallbacks) {
-    wgpu::Texture currentTexture;
-    wgpu::TextureView currentView;
-    auto surfaceStatus = wgpu::SurfaceGetCurrentTextureStatus::Error;
-    {
-      window::SurfaceLock surfaceLock;
-      if (window::is_presentable() && g_surface) {
-        ZoneScopedN("Acquire texture");
-        AndroidTraceScope trace("Surface acquire");
-        wgpu::SurfaceTexture surfaceTexture;
-        g_surface.GetCurrentTexture(&surfaceTexture);
-        surfaceStatus = surfaceTexture.status;
-        /* SuccessSuboptimal still hands back a usable texture -- the surface
-         * merely no longer matches the compositor's preferred configuration.
-         * Treating it as a failure means never presenting again on a
-         * compositor that reports it persistently (Xwayland/KDE does), which
-         * leaves the window frozen on a stale frame while the game runs on.
-         * Present it, and ask for a reconfigure afterwards. */
-        if (surfaceStatus == wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal ||
-            surfaceStatus == wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal) {
-          currentTexture = std::move(surfaceTexture.texture);
-          if (currentTexture) {
-            currentView = currentTexture.CreateView();
-          }
-        }
-      }
-    }
-
-    const bool canPresent = currentTexture && currentView &&
-                            webgpu::g_graphicsConfig.surfaceConfiguration.width > 0 &&
-                            webgpu::g_graphicsConfig.surfaceConfiguration.height > 0;
-    if (canPresent) {
-      wgpu::BindGroup presentBindGroup;
-      if (rmlBindGroup && !rmlOverlay) {
-        presentBindGroup = rmlBindGroup;
-      } else if (webgpu::get_resampler() == SAMPLER_BILINEAR) {
-        presentBindGroup = webgpu::g_CopyBindGroup;
-      } else {
-        const auto& resampledSource = webgpu::resample_present_source(encoder, viewport);
-        presentBindGroup = webgpu::create_copy_bind_group(resampledSource);
-      }
-      {
-        const std::array attachments{
-            wgpu::RenderPassColorAttachment{
-                .view = currentView,
-                .loadOp = wgpu::LoadOp::Clear,
-                .storeOp = wgpu::StoreOp::Store,
-            },
-        };
-        const wgpu::RenderPassDescriptor renderPassDescriptor{
-            .label = "EFB copy render pass",
-            .colorAttachmentCount = attachments.size(),
-            .colorAttachments = attachments.data(),
-            .timestampWrites = webgpu::gpu_prof::pass_writes("Present blit"),
-        };
-        const auto pass = encoder.BeginRenderPass(&renderPassDescriptor);
-        // Copy EFB -> XFB (swapchain)
-        pass.SetPipeline(webgpu::g_CopyPipeline);
-        pass.SetBindGroup(0, presentBindGroup, 0, nullptr);
-        /* The acquired texture's own size, not the configured one: a browser
-         * canvas that the page resized (SDL follows its CSS size) hands back
-         * a texture of the new size before the resize event reconfigures the
-         * surface, and a scissor outside it is a fatal validation error.
-         * Natively the two sizes are always equal. */
-        set_present_viewport(pass, viewport, currentTexture.GetWidth(), currentTexture.GetHeight());
-
-        pass.Draw(3);
-        if (rmlBindGroup && rmlOverlay) {
-          pass.SetPipeline(webgpu::g_CopyPremultipliedAlphaPipeline);
-          pass.SetBindGroup(0, rmlBindGroup, 0, nullptr);
-          pass.Draw(3);
-        }
-        pass.End();
-      }
-      {
-        const std::array attachments{
-            wgpu::RenderPassColorAttachment{
-                .view = currentView,
-                .loadOp = wgpu::LoadOp::Load,
-                .storeOp = wgpu::StoreOp::Store,
-            },
-        };
-        const wgpu::RenderPassDescriptor renderPassDescriptor{
-            .label = "ImGui render pass",
-            .colorAttachmentCount = attachments.size(),
-            .colorAttachments = attachments.data(),
-            .timestampWrites = webgpu::gpu_prof::pass_writes("ImGui"),
-        };
-        const auto pass = encoder.BeginRenderPass(&renderPassDescriptor);
-        pass.SetViewport(0.f, 0.f, static_cast<float>(webgpu::g_graphicsConfig.surfaceConfiguration.width),
-                         static_cast<float>(webgpu::g_graphicsConfig.surfaceConfiguration.height), 0.f, 1.f);
-        imgui::render(pass, imguiDrawData);
-        pass.End();
-      }
-    } else {
-      Log.info("Skipping present; no usable surface texture ({})", magic_enum::enum_name(surfaceStatus));
-    }
-    webgpu::gpu_prof::frame_end(encoder);
-    const wgpu::CommandBufferDescriptor cmdBufDescriptor{.label = "Redraw command buffer"};
-    const auto buffer = encoder.Finish(&cmdBufDescriptor);
+  gfx::detail::record_xfb_present(std::move(drawData), std::move(rmlBindGroup), rmlOverlay);
+  gfx::end_frame([](wgpu::CommandEncoder& encoder, std::vector<gfx::AfterSubmitCallback> callbacks) {
+    constexpr wgpu::CommandBufferDescriptor cmdBufDescriptor{.label = "Redraw command buffer"};
+    const auto commands = encoder.Finish(&cmdBufDescriptor);
     {
       ZoneScopedN("Queue Submit");
       AndroidTraceScope trace("GPU queue submit");
-      g_queue.Submit(1, &buffer);
+      g_queue.Submit(1, &commands);
     }
-    webgpu::gpu_prof::after_submit();
-    if (canPresent && g_surface) {
-      ZoneScopedN("Present");
-      AndroidTraceScope trace("Surface present");
-      wgpu::ConvertibleStatus status = wgpu::Status::Error;
-      {
-        window::SurfaceLock surfaceLock;
-        if (window::is_presentable()) {
-#ifdef __EMSCRIPTEN__
-          // The browser presents the canvas when control returns to its event loop.
-          status = wgpu::Status::Success;
-#else
-          status = g_surface.Present();
-#endif
-        }
-      }
-      if (status) {
-        gfx::after_present();
-        /* Only on the transition into suboptimal: refresh_surface() calls
-         * gpu_synchronize(), so asking every frame would stall the pipeline
-         * for as long as the compositor keeps reporting it. */
-        static bool wasSuboptimal = false;
-        const bool suboptimal = surfaceStatus == wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal;
-        if (suboptimal && !wasSuboptimal) {
-          window::push_custom_event(window::CustomEvent::RefreshSurface);
-        }
-        wasSuboptimal = suboptimal;
-      } else {
-        Log.warn("Surface present failed");
-        webgpu::release_surface();
-      }
-    } else if (g_surface) {
-      switch (surfaceStatus) {
-      case wgpu::SurfaceGetCurrentTextureStatus::Timeout:
-        Log.warn("Surface texture acquisition timed out");
-        break;
-      case wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal:
-      case wgpu::SurfaceGetCurrentTextureStatus::Outdated:
-        Log.info("Surface texture is {}, reconfiguring swapchain", magic_enum::enum_name(surfaceStatus));
-        window::push_custom_event(window::CustomEvent::RefreshSurface);
-        break;
-      case wgpu::SurfaceGetCurrentTextureStatus::Lost:
-        Log.warn("Surface texture is {}, releasing surface", magic_enum::enum_name(surfaceStatus));
-        webgpu::release_surface();
-        break;
-      case wgpu::SurfaceGetCurrentTextureStatus::Error:
-        Log.warn("Surface texture is {}, releasing surface", magic_enum::enum_name(surfaceStatus));
-        webgpu::release_surface();
-        break;
-      default:
-        if (!window::is_presentable()) {
-          webgpu::release_surface();
-        } else {
-          Log.error("Failed to get surface texture: {}", magic_enum::enum_name(surfaceStatus));
-        }
-        break;
-      }
-    }
-    for (auto& callback : afterSubmitCallbacks) {
+    for (auto& callback : callbacks) {
       if (callback) {
         callback();
       }
     }
-    gfx::after_submit();
 
     TracyPlotConfig("aurora: lastVertSize", tracy::PlotFormatType::Memory, false, true, 0);
     TracyPlotConfig("aurora: lastUniformSize", tracy::PlotFormatType::Memory, false, true, 0);
@@ -572,9 +444,43 @@ const AuroraEvent* aurora_update() { return aurora::update(); }
 bool aurora_begin_frame() { return aurora::begin_frame(); }
 void aurora_end_frame() { aurora::end_frame(); }
 SDL_Window* aurora_get_window() { return aurora::window::get_sdl_window(); }
-AuroraWindowSize aurora_get_window_size() {
-  return aurora::window::get_sdl_window() != nullptr ? aurora::window::get_window_size() : AuroraWindowSize{};
+AuroraWindowSize aurora_get_window_size() { return aurora::window::get_window_size(); }
+
+void aurora_set_surface_size(uint32_t width, uint32_t height, float scale) {
+#ifdef AURORA_ENABLE_GX
+  if (aurora::window::surface_type() == AURORA_SURFACE_SDL_MANAGED) {
+    aurora::Log.warn("aurora_set_surface_size: use VISetWindowSize for SDL managed windows");
+    return;
+  }
+
+  const auto oldSize = aurora::gfx::efb::pending_size();
+  aurora::gfx::resize_present_target(aurora::gfx::xfb_target(), width, height, scale);
+  aurora::gfx::efb::set_display_size(width, height, scale);
+  aurora::window::queue_size_events(oldSize, aurora::gfx::efb::pending_size());
+#endif
 }
+
+bool aurora_set_surface(const AuroraSurfaceDesc* desc) {
+#ifdef AURORA_ENABLE_GX
+  std::lock_guard lock{aurora::g_surfaceChangeMutex};
+  const AuroraSurfaceDesc next = desc ? *desc : AuroraSurfaceDesc{.type = AURORA_SURFACE_HEADLESS};
+  if (!aurora::webgpu::g_device) {
+    return false;
+  }
+
+  const auto oldSize = aurora::gfx::efb::pending_size();
+  if (!aurora::gfx::present::replace_xfb_surface(next)) {
+    return false;
+  }
+
+  aurora::window::set_surface_type(next.type);
+  aurora::window::queue_size_events(oldSize, aurora::gfx::efb::pending_size());
+  return true;
+#else
+  return false;
+#endif
+}
+
 AuroraBackend aurora_get_backend() { return aurora::g_config.desiredBackend; }
 const AuroraBackend* aurora_get_available_backends(size_t* count) {
   if (count != nullptr) {
@@ -604,3 +510,8 @@ void aurora_preserve_frame_buffer(bool preserve) {
 }
 void aurora_set_timescale(float scale) { aurora::time::set_scale(scale); }
 float aurora_get_timescale() { return aurora::time::scale(); }
+
+namespace aurora::input::detail {
+void (*wpad_update)() = nullptr;
+void (*wpad_shutdown)() = nullptr;
+} // namespace aurora::input::detail

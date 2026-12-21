@@ -38,8 +38,8 @@ void end_pipeline_frame();
 void rebuild_pipeline_cache();
 uint32_t set_pipeline_scene(uint64_t sceneId, uint32_t maxWaitMs);
 
-PipelineRef find_pipeline(const gx::PipelineConfig& config, const RenderTargetLayout& layout);
-PipelineRef find_pipeline(const clear::PipelineConfig& config, const RenderTargetLayout& layout);
+PipelineRef find_pipeline(const gx::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking = false);
+PipelineRef find_pipeline(const clear::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking = false);
 PipelineRef find_pipeline(const rmlui::PipelineConfig& config);
 
 void record_hybrid_draw(bool generic, bool ready);

@@ -9,26 +9,11 @@ void GXSetTevClampMode(GXTevStageID stage, GXTevClampMode mode) {
     (void)mode;
 }
 
-void GXSetMisc(GXMiscToken token, u32 val) {
-    (void)token;
-    (void)val;
-}
-
 void GXSetVerifyLevel(int level) {
     (void)level;
 }
 
 void GXAbortFrame(void) {}
-
-static u16 s_draw_sync_token;
-
-void GXSetDrawSync(u16 token) {
-    s_draw_sync_token = token;
-}
-
-u16 GXReadDrawSync(void) {
-    return s_draw_sync_token;
-}
 
 /* Fog range adjustment for non-square projections. Not implemented: fill the
  * table with the identity instead of zeroes. GXSetFogRangeAdj keeps the low

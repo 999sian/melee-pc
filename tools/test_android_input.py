@@ -26,27 +26,68 @@ def method(source, signature):
 
 class AndroidInputTest(unittest.TestCase):
     def test_surface_disconnects_before_recreation(self):
-        source = (ROOT / "extern/aurora/lib/webgpu/gpu.cpp").read_text()
-        release = method(source, "static void release_surface_locked()")
+        # aurora's present targets own the surface now; compile the real release
+        # path against doubles that fail if the surface is dropped while configured.
+        source = (ROOT / "extern/aurora/lib/gfx/present_target.cpp").read_text()
+        release = method(source, "void release_surface(present::TargetState& target, const char* reason)")
         with tempfile.TemporaryDirectory(prefix="melee-surface-") as directory:
             path = Path(directory) / "surface.cpp"
             path.write_text(r"""
 #include <cassert>
+#include <cstdint>
+#include <mutex>
+namespace wgpu {
+enum class BackendType { Vulkan, Other };
+enum class CallbackMode { AllowSpontaneous };
+enum class QueueWorkDoneStatus {};
+enum class WaitStatus { Success, TimedOut };
+struct StringView {};
+struct Future { uint64_t id = 0; };
+}
 struct Surface {
     bool live = true, configured = true;
     explicit operator bool() const { return live; }
     void Unconfigure() { assert(live); configured = false; }
-    void operator=(int) { assert(!configured); live = false; }
-} g_surface;
-""" + release.replace("g_surface = {};", "g_surface = 0;") + r"""
+    Surface& operator=(Surface&&) { assert(!configured); live = false; return *this; }
+};
+struct Queue {
+    explicit operator bool() const { return false; }
+    void Submit(int, void*) {}
+    template <typename F> wgpu::Future OnSubmittedWorkDone(wgpu::CallbackMode, F) { return {}; }
+};
+struct Instance {
+    explicit operator bool() const { return false; }
+    wgpu::WaitStatus WaitAny(wgpu::Future, uint64_t) { return wgpu::WaitStatus::Success; }
+    void ProcessEvents() {}
+};
+namespace webgpu { wgpu::BackendType g_backendType = wgpu::BackendType::Other; Queue g_queue; Instance g_instance; }
+namespace window { struct SurfaceLock { explicit SurfaceLock(bool) {} }; }
+enum class PresentTargetStatus { Lost };
+struct Mutex { void lock() {} void unlock() {} };
+namespace present {
+struct TargetState {
+    bool sdlManaged = true;
+    Mutex mutex;
+    Surface surface;
+    uint64_t generation = 1, appliedRevision = 1;
+    PresentTargetStatus status{};
+    void* identity = nullptr;
+    bool dirty = false;
+    wgpu::Future lastSubmission;
+    const char* label = "Primary XFB";
+};
+}
+struct { template <typename... A> void info(A&&...) const {} } Log;
+""" + release + r"""
 int main() {
-    release_surface_locked();
-    assert(!g_surface.live && !g_surface.configured);
-    release_surface_locked(); // Repeated background frames are harmless.
+    present::TargetState target;
+    release_surface(target, "test");
+    assert(!target.surface.live && !target.surface.configured);
+    release_surface(target, "again"); // Repeated background frames are harmless.
 }
 """)
             binary = Path(directory) / "surface"
-            subprocess.run(["c++", "-std=c++17", str(path), "-o", str(binary)], check=True)
+            subprocess.run(["c++", "-std=c++20", str(path), "-o", str(binary)], check=True)
             subprocess.run([str(binary)], check=True)
 
     def test_activity_uses_sdl_key_dispatch(self):

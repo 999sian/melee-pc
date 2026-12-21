@@ -1,6 +1,8 @@
 build*/
 dist/
 *.inc
+# aurora's vendored sources include real .inc files; keep them tracked
+!extern/aurora/**/*.inc
 __pycache__/
 .zsign_cache/
 

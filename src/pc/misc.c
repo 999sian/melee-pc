@@ -54,10 +54,6 @@ GXRenderModeObj GXNtsc480Prog = {
     {0, 0, 21, 22, 21, 0, 0},
 };
 
-void GXSetCopyClamp(GXFBClamp clamp) {
-    (void)clamp;
-}
-
 static u32 s_sound_mode = 1; /* stereo */
 
 u32 OSGetSoundMode(void) {

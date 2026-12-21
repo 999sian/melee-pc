@@ -34,6 +34,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <sys/stat.h>
 #include <vector>
 
@@ -1462,6 +1463,8 @@ extern "C" int pc_launcher_run(const char* command_line_disc, SDL_Window* window
 // In-game settings use the same preferences and RmlUi context as the launcher.
 #include <dolphin/vi.h>
 #include <dolphin/pad.h>
+#include <aurora/binding.hpp>
+#include <aurora/pad.hpp>
 extern "C" void pc_audio_set_volume(float volume);
 extern "C" void pc_audio_set_music_volume(float volume);
 extern "C" void pc_audio_set_sfx_volume(float volume);
@@ -1470,6 +1473,108 @@ extern "C" void pc_audio_set_reverb(bool on);
 extern "C" void lbAudioAx_80024030(int);
 enum { SFX_BACK = 0, SFX_CONFIRM = 1, SFX_MOVE = 2 };
 namespace {
+// Controller remapping goes through aurora's per-controller input profiles
+// (input.json). The menu keeps the PADButton/PADAxis rows it always had.
+namespace padmap {
+using aurora::binding::Binding;
+using aurora::binding::ControlId;
+using aurora::binding::PhysicalInput;
+using Direction = PhysicalInput::GamepadAxis::Direction;
+
+ControlId button_control(u16 button) {
+    return aurora::pad::control_for_button(button);
+}
+// PAD_AXIS_*: X/Y halves of both sticks in +/- pairs, then the two triggers.
+ControlId axis_control(int axis) {
+    const auto& c = aurora::pad::controls();
+    const ControlId ids[PAD_AXIS_COUNT] = {c.leftX, c.leftX, c.leftY, c.leftY, c.rightX, c.rightX,
+        c.rightY, c.rightY, c.triggerL, c.triggerR};
+    return axis >= 0 && axis < PAD_AXIS_COUNT ? ids[axis] : aurora::binding::kInvalidControlId;
+}
+float axis_sign(int axis) {
+    return axis < 8 && axis % 2 ? -1.f : 1.f;
+}
+aurora::input::SourceId source(u32 port) {
+    return aurora::pad::port_controller(port);
+}
+aurora::pad::ProfileTarget target(u32 port) {
+    return aurora::pad::ProfileTarget::controller(source(port));
+}
+std::vector<Binding> bindings(u32 port, ControlId control) {
+    return source(port) ? aurora::pad::bindings_for_control(target(port), control) :
+                          std::vector<Binding>{};
+}
+// A stick half shares its control with the other half; the binding's scale
+// sign says which half it drives.
+std::vector<Binding> axis_bindings(u32 port, int axis) {
+    auto list = bindings(port, axis_control(axis));
+    std::erase_if(
+        list, [&](const Binding& b) { return (b.scale < 0.f) != (axis_sign(axis) < 0.f); });
+    return list;
+}
+std::string label(const std::vector<Binding>& list, u32 port) {
+    if (list.empty())
+        return {};
+    SDL_Gamepad* pad = SDL_GetGamepadFromID(aurora::input::gamepad_for_source(source(port)));
+    return aurora::binding::input_label(list.front().input, pad);
+}
+std::optional<PhysicalInput> input(int native, PADSignedNativeAxis axis) {
+    if (native >= 0 && native < SDL_GAMEPAD_BUTTON_COUNT)
+        return PhysicalInput{.control = PhysicalInput::GamepadButton{SDL_GamepadButton(native)}};
+    if (axis.nativeAxis >= 0 && axis.nativeAxis < SDL_GAMEPAD_AXIS_COUNT)
+        return PhysicalInput{
+            .control = PhysicalInput::GamepadAxis{SDL_GamepadAxis(axis.nativeAxis),
+                axis.sign == AXIS_SIGN_NEGATIVE ? Direction::Negative : Direction::Positive}};
+    return std::nullopt;
+}
+float trigger_threshold(u32 port, u16 button) {
+    const auto* profile = aurora::pad::profile(target(port));
+    if (!profile)
+        return 0.5f;
+    return button == PAD_TRIGGER_L ? profile->settings.leftTriggerThreshold :
+                                     profile->settings.rightTriggerThreshold;
+}
+bool bind_button(u32 port, u16 button, const PhysicalInput& in) {
+    const bool trigger = button == PAD_TRIGGER_L || button == PAD_TRIGGER_R;
+    const bool analog = in.control.is<PhysicalInput::GamepadAxis>();
+    Binding b{.input = in, .threshold = analog && trigger ? trigger_threshold(port, button) : 0.5f};
+    if (!aurora::pad::rebind(
+            target(port), button_control(button), b, aurora::pad::ConflictPolicy::Allow))
+        return false;
+    // An analog trigger bound to L/R drives the analog trigger axis too (#116).
+    if (trigger && analog)
+        aurora::pad::set_binding(
+            target(port), axis_control(button == PAD_TRIGGER_L ? 8 : 9), {Binding{.input = in}});
+    return true;
+}
+bool bind_axis(u32 port, int axis, const PhysicalInput& in) {
+    auto list = bindings(port, axis_control(axis));
+    std::erase_if(
+        list, [&](const Binding& b) { return (b.scale < 0.f) == (axis_sign(axis) < 0.f); });
+    list.push_back({.input = in, .scale = axis_sign(axis)});
+    return aurora::pad::set_binding(target(port), axis_control(axis), std::move(list));
+}
+void clear_button(u32 port, u16 button) {
+    aurora::pad::set_binding(target(port), button_control(button), {});
+    if (button == PAD_TRIGGER_L || button == PAD_TRIGGER_R)
+        aurora::pad::set_binding(target(port), axis_control(button == PAD_TRIGGER_L ? 8 : 9), {});
+}
+void clear_axis(u32 port, int axis) {
+    auto list = bindings(port, axis_control(axis));
+    std::erase_if(
+        list, [&](const Binding& b) { return (b.scale < 0.f) == (axis_sign(axis) < 0.f); });
+    aurora::pad::set_binding(target(port), axis_control(axis), std::move(list));
+}
+bool uses_button(u32 port, ControlId control, SDL_GamepadButton button) {
+    for (const auto& b : aurora::pad::bindings_for_control(port, control)) {
+        const auto* gb = b.input.control.get_if<PhysicalInput::GamepadButton>();
+        if (gb && gb->button == button)
+            return true;
+    }
+    return false;
+}
+}  // namespace padmap
+
 class PortMenu final : public Rml::EventListener {
 public:
     Rml::ElementDocument* document = nullptr;
@@ -1614,16 +1719,12 @@ public:
     }
     bool is_back_bound() const {
         for (u32 p = 0; p < 4; ++p) {
-            u32 count = 0;
-            const PADButtonMapping* bmap = PADGetButtonMappings(p, &count);
-            for (u32 i = 0; bmap && i < count; ++i) {
-                if (bmap[i].nativeButton == SDL_GAMEPAD_BUTTON_BACK)
+            for (const u16 button : key_buttons) {
+                if (padmap::uses_button(p, padmap::button_control(button), SDL_GAMEPAD_BUTTON_BACK))
                     return true;
             }
-            u32 axes = 0;
-            const PADAxisMapping* amap = PADGetAxisMappings(p, &axes);
-            for (u32 i = 0; amap && i < axes; ++i) {
-                if (amap[i].nativeButton == SDL_GAMEPAD_BUTTON_BACK)
+            for (int axis = 0; axis < PAD_AXIS_COUNT; axis += 2) {
+                if (padmap::uses_button(p, padmap::axis_control(axis), SDL_GAMEPAD_BUTTON_BACK))
                     return true;
             }
         }
@@ -1660,49 +1761,27 @@ public:
         label("pad-port", "Port " + std::to_string(pad_port + 1));
         const char* name = PADGetName(pad_port);
         label("pad-name", name && *name ? name : "No controller in this port.");
-        u32 count = 0;
-        const PADButtonMapping* map = PADGetButtonMappings(pad_port, &count);
-        u32 axes = 0;
-        const PADAxisMapping* amap = PADGetAxisMappings(pad_port, &axes);
+        const bool connected = padmap::source(pad_port) != aurora::input::kInvalidSourceId;
         for (int i = 0; i < PAD_BUTTON_COUNT; ++i) {
             const auto row = std::to_string(i);
-            const char* gc = map && u32(i) < count ? PADGetButtonName(map[i].padButton) : nullptr;
-            const char* native =
-                map && u32(i) < count && map[i].nativeButton != PAD_NATIVE_BUTTON_INVALID ?
-                    PADGetNativeButtonName(map[i].nativeButton) :
-                    nullptr;
-            if (!native && map && u32(i) < count && amap &&
-                (map[i].padButton == PAD_TRIGGER_L || map[i].padButton == PAD_TRIGGER_R))
-            {
-                const PADAxis triggerAxis =
-                    map[i].padButton == PAD_TRIGGER_L ? PAD_AXIS_TRIGGER_L : PAD_AXIS_TRIGGER_R;
-                for (u32 a = 0; a < axes; ++a) {
-                    if (amap[a].padAxis == triggerAxis && amap[a].nativeAxis.nativeAxis >= 0) {
-                        native = PADGetNativeAxisName(amap[a].nativeAxis);
-                        break;
-                    }
-                }
-            }
+            const u16 button = key_buttons[i];
+            const char* gc = connected ? PADGetButtonName(button) : nullptr;
+            std::string native =
+                padmap::label(padmap::bindings(pad_port, padmap::button_control(button)), pad_port);
+            if (native.empty() && connected && (button == PAD_TRIGGER_L || button == PAD_TRIGGER_R))
+                native = padmap::label(
+                    padmap::axis_bindings(pad_port, button == PAD_TRIGGER_L ? 8 : 9), pad_port);
             label(("bind-name-" + row).c_str(), gc ? gc : "-");
             label(("bind-" + row).c_str(), binding == i && !binding_axis ? "Press a button..." :
-                                           native                        ? native :
+                                           !native.empty()               ? native :
                                                                            "Unbound");
         }
         for (int i = 0; i < PAD_AXIS_COUNT; ++i) {
             const auto row = std::to_string(i);
-            const char* gc = amap && u32(i) < axes ? PADGetAxisName(amap[i].padAxis) : nullptr;
-            std::string bound = "Unbound";
-            if (amap && u32(i) < axes) {
-                if (amap[i].nativeAxis.nativeAxis >= 0) {
-                    const char* a = PADGetNativeAxisName(amap[i].nativeAxis);
-                    bound = std::string(a ? a : "axis") +
-                            (amap[i].nativeAxis.sign == AXIS_SIGN_NEGATIVE ? " -" : " +");
-                } else if (amap[i].nativeButton >= 0) {
-                    const char* b = PADGetNativeButtonName(u32(amap[i].nativeButton));
-                    if (b)
-                        bound = b;
-                }
-            }
+            const char* gc = connected ? PADGetAxisName(static_cast<PADAxis>(i)) : nullptr;
+            std::string bound = padmap::label(padmap::axis_bindings(pad_port, i), pad_port);
+            if (bound.empty())
+                bound = "Unbound";
             label(("axis-name-" + row).c_str(), gc ? gc : "-");
             label(
                 ("axis-" + row).c_str(), binding == i && binding_axis ? "Move a stick..." : bound);
@@ -1787,8 +1866,7 @@ public:
         }
     }
     void start_binding(int slot, bool axis) {
-        u32 count = 0;
-        if (pad_port != 4 && (!PADGetButtonMappings(pad_port, &count) || count == 0)) {
+        if (pad_port != 4 && padmap::source(pad_port) == aurora::input::kInvalidSourceId) {
             label("menu-status", "No controller in port " + std::to_string(pad_port + 1) + ".");
             return;
         }
@@ -1805,7 +1883,6 @@ public:
     void poll_binding() {
         if (binding < 0 || pad_port == 4)
             return;
-        constexpr uint32_t kNativeButtonAxisBit = 0x40000000u;
         const int native = PADGetNativeButtonPressed(pad_port);
         const PADSignedNativeAxis axis = PADGetNativeAxisPulled(pad_port);
         if (!binding_armed) {
@@ -1823,41 +1900,13 @@ public:
             refresh_bindings();
             return;
         }
-        u32 count = 0;
-        if (binding_axis) {
-            const PADAxisMapping* map = PADGetAxisMappings(pad_port, &count);
-            if (map && u32(binding) < count) {
-                // One source or the other, never neither: aurora reads the
-                // axis when nativeAxis is set and asserts on the button
-                // otherwise.
-                PADSetAxisMapping(pad_port,
-                    axis.nativeAxis >= 0 ?
-                        PADAxisMapping{axis, SDL_GAMEPAD_BUTTON_INVALID, map[binding].padAxis} :
-                        PADAxisMapping{{-1, AXIS_SIGN_POSITIVE}, native, map[binding].padAxis});
-                PADSerializeMappings();
-                label("menu-status", "Bound.");
-            }
-        } else {
-            const PADButtonMapping* map = PADGetButtonMappings(pad_port, &count);
-            if (map && u32(binding) < count) {
-                const u32 encoded =
-                    native >= 0 ? u32(native) :
-                                  (kNativeButtonAxisBit | static_cast<uint32_t>(axis.nativeAxis) |
-                                      (axis.sign == AXIS_SIGN_NEGATIVE ? 0x20000000u : 0));
-                PADSetButtonMapping(pad_port, {encoded, map[binding].padButton});
-                if (native < 0 && axis.nativeAxis >= 0 &&
-                    (map[binding].padButton == PAD_TRIGGER_L ||
-                        map[binding].padButton == PAD_TRIGGER_R))
-                {
-                    const PADAxis triggerAxis = map[binding].padButton == PAD_TRIGGER_L ?
-                                                    PAD_AXIS_TRIGGER_L :
-                                                    PAD_AXIS_TRIGGER_R;
-                    PADSetAxisMapping(
-                        pad_port, PADAxisMapping{axis, SDL_GAMEPAD_BUTTON_INVALID, triggerAxis});
-                }
-                PADSerializeMappings();
-                label("menu-status", "Bound.");
-            }
+        const auto input = padmap::input(native, axis);  // a button press wins over a pulled stick
+        const bool bound =
+            input && (binding_axis ? padmap::bind_axis(pad_port, binding, *input) :
+                                     padmap::bind_button(pad_port, key_buttons[binding], *input));
+        if (bound) {
+            aurora::pad::save_profiles();
+            label("menu-status", "Bound.");
         }
         binding = -1;
         lbAudioAx_80024030(SFX_CONFIRM);
@@ -1878,25 +1927,11 @@ public:
             label("menu-status", "The menu button must remain bound. Escape cancels.");
             return;
         }
-        u32 count = 0;
-        if (binding_axis) {
-            const auto* map = PADGetAxisMappings(pad_port, &count);
-            if (map && u32(binding) < count)
-                PADSetAxisMapping(pad_port,
-                    {{-1, AXIS_SIGN_POSITIVE}, SDL_GAMEPAD_BUTTON_INVALID, map[binding].padAxis});
-        } else {
-            const auto* map = PADGetButtonMappings(pad_port, &count);
-            if (map && u32(binding) < count) {
-                const auto button = map[binding].padButton;
-                PADSetButtonMapping(pad_port, {PAD_NATIVE_BUTTON_INVALID, button});
-                if (button == PAD_TRIGGER_L || button == PAD_TRIGGER_R)
-                    PADSetAxisMapping(pad_port,
-                        {{-1, AXIS_SIGN_POSITIVE}, SDL_GAMEPAD_BUTTON_INVALID,
-                            static_cast<PADAxis>(button == PAD_TRIGGER_L ? PAD_AXIS_TRIGGER_L :
-                                                                           PAD_AXIS_TRIGGER_R)});
-            }
-        }
-        PADSerializeMappings();
+        if (binding_axis)
+            padmap::clear_axis(pad_port, binding);
+        else
+            padmap::clear_button(pad_port, key_buttons[binding]);
+        aurora::pad::save_profiles();
         binding = -1;
         label("menu-status", "Binding cleared.");
         refresh_bindings();
@@ -1945,10 +1980,11 @@ public:
                 refresh_bindings();
                 return;
             }
-            PADRestoreDefaultMapping(pad_port);
+            if (padmap::source(pad_port) != aurora::input::kInvalidSourceId)
+                aurora::pad::reset_to_defaults(padmap::target(pad_port));
             prefs.menu_button = SDL_GAMEPAD_BUTTON_BACK;
             saved();
-            PADSerializeMappings();
+            aurora::pad::save_profiles();
             binding = -1;
             lbAudioAx_80024030(SFX_CONFIRM);
             label("menu-status", "Defaults restored.");
