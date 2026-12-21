@@ -112,6 +112,10 @@ the numbers below link there.
   there (#67) is the 2020-era Intel driver timing out on the GPU; there is no
   further API to fall back to on it. The log names the adapter, backend and
   driver version.
+- A `DXGI_ERROR_DEVICE_HUNG` on a GTX 1050 Ti (#177) is the driver resetting the
+  GPU; updating the NVIDIA driver is the first thing to try.
+- The ARM64 build's game C is cross-compiled with a Linux GCC, like iOS, and
+  has not yet been audited for the variadic-call mismatch fixed there (#161).
 
 **Android**
 
@@ -134,8 +138,6 @@ the numbers below link there.
 
 - The save-creation crash (#161) is fixed in the build and checked at link
   time, but not yet confirmed on a device. Please report back on #161.
-- The game's C is cross-compiled with a Linux GCC; Windows ARM64 uses the same
-  approach and has not been audited for the same calling-convention mismatch.
 
 ## Config / save compatibility
 
