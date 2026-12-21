@@ -43,6 +43,10 @@ English (UK) text.
 - Gameplay: Coin Battle and the Spare Change event's coins can be collected
   again (#168, #162); a fighter's move ID was byte-swapped on little-endian
   hosts, so, e.g., Samus's bomb could hit her while shielding (#152).
+- Input: each game tick now reads the GameCube adapter's and DSU's newest
+  report. Before, they reached the game on the frame boundary's clock, so a
+  one-frame input such as a pivot could be read twice or skipped (#174).
+  Keyboard input is unchanged.
 - Menus: the Name Entry screen animates out and disappears after B (#148); in
   the F1 menu, Up and Down wrap within a settings page instead of leaving it
   (#143).
@@ -229,6 +233,7 @@ settings overlay.
 ### Community Testers & Issue Reporters
 Special thanks to our community members whose detailed bug reports and reproduction steps directly helped diagnose and resolve issues in these releases:
 - **@somekindawizard** (root cause of the iOS save crash, #161)
+- **@Mwrnk** (GC adapter timing analysis, #174)
 - **@ohylli** (#143, #169)
 - **@TheOGNavi** (#180, #181)
 - **@vertanom** (#195)
