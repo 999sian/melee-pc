@@ -230,8 +230,14 @@ jobs:
         include:
           - arch: arm64
             runner: macos-26
+            gcc: gcc
+          # Homebrew ships no Intel bottle for gcc 16, so `gcc` would be built
+          # from source (hours, and the ftp.gnu.org download times out).
+          # gcc@15 has an Intel Sequoia bottle; gcc_launcher.py takes the
+          # newest gcc-NN on PATH.
           - arch: x86_64
             runner: macos-15-intel
+            gcc: gcc@15
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -243,7 +249,7 @@ jobs:
           # scalar_storage_order, so tools/gcc_launcher.py routes melee_game
           # through Homebrew's gcc. SDL3 is built from AURORA_SDL3_REF and
           # bundled into the .app with the other dylibs by package_macos.sh.
-          brew install gcc cmake ninja zstd libpng freetype libusb
+          brew install ${{ matrix.gcc }} cmake ninja zstd libpng freetype libusb
 
       - name: Verify native rollback snapshot restore
         run: python3 tools/test_snapshot_platforms.py SnapshotPlatforms.test_native_mac_restore
