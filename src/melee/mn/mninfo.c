@@ -23,22 +23,19 @@
 #include <sysdolphin/baselib/memory.h>
 #include <sysdolphin/baselib/sislib.h>
 
-/* These were reached through a synthetic `MnInfoDataLayout` overlay cast over
- * #mnInfo_803EFC08, whose trailing entries are the string bytes the
- * decompiler folded into float literals. The overlay is 0xE0 bytes over a
- * 0xD8 object: `top_shapeanim_joint` ran 8 bytes past the array and relied on
- * the NUL terminator living in the next static (gap_07_803EFCE0_data). On
- * GameCube every static shared one .data run; under -no-pie on x86-64 they do
- * not, so the section name reached lbArchive_LoadSections unterminated. */
-static char mnInfo_DateFormat[] = "%s.%s.%s";
-static char mnInfo_TimeFormat[] = "%s:%s:%s";
-static char mnInfo_AssertReport[] = "Can't get user_data.\n";
-static char mnInfo_AssertFile[] = "mninfo.c";
-static char mnInfo_AssertExpr[] = "user_data";
-static char mnInfo_TopJoint[] = "MenMainConCo_Top_joint";
-static char mnInfo_TopAnimJoint[] = "MenMainConCo_Top_animjoint";
-static char mnInfo_TopMatanimJoint[] = "MenMainConCo_Top_matanim_joint";
-static char mnInfo_TopShapeanimJoint[] = "MenMainConCo_Top_shapeanim_joint";
+typedef struct MnInfoDataLayout {
+    AnimLoopSettings anim;
+    u32 sis_ids[4];
+    char date_format[0xC];
+    char time_format[0xC];
+    char assert_report[0x18];
+    char assert_file[0xC];
+    char assert_expr[0xC];
+    char top_joint[0x18];
+    char top_animjoint[0x1C];
+    char top_matanim_joint[0x20];
+    char top_shapeanim_joint[0x28];
+} MnInfoDataLayout;
 
 StaticModelDesc mnInfo_804A0958;
 u8 mnInfo_804A0968[0x48];
@@ -145,34 +142,19 @@ void mnInfo_80251AFC(void)
     }
 }
 
-static AnimLoopSettings mnInfo_803EFC08[0x12] = {
+static MnInfoDataLayout mnInfo_803EFC08 = {
     { 0.0f, 199.0f, 0.0f },
-    { 1.8e-42f, 1.802e-42f, 1.803e-42f },
-    { 1.805e-42f, 2.1092525e-16f, 1.379729e31f },
-    { 0.0f, 2.109659e-16f, 1.4748028e31f },
-    { 0.0f, 225.43028f, 5.083402e31f },
-    { 5.085142e31f, 7.153577e22f, 2.817505e20f },
-    { 6.162976e-33f, 4.6115556e27f, 2.8237532e23f },
-    { 0.0f, 3.0854143e32f, 1.6456562e19f },
-    { 1.4757395e20f, 2.405757e8f, 2.6912729e20f },
-    { 7.3738955e28f, 1.5307577e19f, 1.6892836e19f },
-    { 1.8878586e28f, 2.405757e8f, 2.6912729e20f },
-    { 7.3738955e28f, 1.5307577e19f, 1.6244036e19f },
-    { 4.5346362e27f, 1.8878586e28f, 2.405757e8f },
-    { 2.6912729e20f, 7.3738955e28f, 1.5307577e19f },
-    { 1.710508e19f, 2.7487011e20f, 1.6892836e19f },
-    { 1.8878586e28f, 2.405757e8f, 2.6912729e20f },
-    { 7.3738955e28f, 1.5307577e19f, 1.7539375e19f },
-    { 2.8395941e29f, 1.7935375e25f, 7.2243537e28f },
+    { 1285, 1286, 1287, 1288 },
+    "%s.%s.%s",
+    "%s:%s:%s",
+    "Can't get user_data.\n",
+    "mninfo.c",
+    "user_data",
+    "MenMainConCo_Top_joint",
+    "MenMainConCo_Top_animjoint",
+    "MenMainConCo_Top_matanim_joint",
+    "MenMainConCo_Top_shapeanim_joint",
 };
-#ifdef MUST_MATCH
-#pragma push
-#pragma force_active on
-#endif
-DATA char gap_07_803EFCE0_data[8] = "";
-#ifdef MUST_MATCH
-#pragma pop
-#endif
 
 s32 mnInfo_80251D58(mnInfo_GObj* arg0, s32 arg1, u32 arg2, u32 arg3)
 {
@@ -186,8 +168,13 @@ s32 mnInfo_80251D58(mnInfo_GObj* arg0, s32 arg1, u32 arg2, u32 arg3)
     HSD_Text** slot;
     HSD_Text* text;
     MnInfoData* data;
+    MnInfoDataLayout* layout;
 
     data = arg0->user_data;
+    layout = &mnInfo_803EFC08;
+    /* PORT: index the column by name; the decomp's `(u8*) data + arg1 * 4`
+     * then `slot += 2` is GameCube pointer arithmetic, which lands on the
+     * wrong slot with 8-byte HSD_Text pointers. */
     slot = &data->left_column[arg1];
     if (*slot != NULL) {
         HSD_SisLib_803A5CC4(data->left_column[arg1]);
@@ -209,13 +196,13 @@ s32 mnInfo_80251D58(mnInfo_GObj* arg0, s32 arg1, u32 arg2, u32 arg3)
     mn_8022EA78(sp24, 2, sp18.month);
     mn_8022EA78(sp20, 2, sp18.day);
     if (lbLang_IsSavedLanguageUS() != 0) {
-        HSD_SisLib_803A6B98(text, 0.0f, 0.0f, mnInfo_DateFormat, sp24, sp20,
+        HSD_SisLib_803A6B98(text, 0.0f, 0.0f, layout->date_format, sp24, sp20,
                             sp34);
     } else {
-        HSD_SisLib_803A6B98(text, 0.0f, 0.0f, mnInfo_DateFormat, sp34, sp24,
+        HSD_SisLib_803A6B98(text, 0.0f, 0.0f, layout->date_format, sp34, sp24,
                             sp20);
     }
-    return HSD_SisLib_803A6B98(text, 0.0f, 40.0f, mnInfo_TimeFormat, sp30,
+    return HSD_SisLib_803A6B98(text, 0.0f, 40.0f, layout->time_format, sp30,
                                sp2C, sp28);
 }
 
@@ -228,6 +215,7 @@ void mnInfo_80251F04(mnInfo_GObj* arg0, s32 arg1, u32 arg2)
     MnInfoData* data;
 
     data = arg0->user_data;
+    /* PORT: index by name, as in mnInfo_80251D58. */
     slot = &data->right_column[arg1];
     if (*slot != NULL) {
         HSD_SisLib_803A5CC4(data->right_column[arg1]);
@@ -357,7 +345,7 @@ void mnInfo_802522B8(HSD_GObj* gobj)
     } else {
         HSD_JObjSetFlagsAll(child, JOBJ_HIDDEN);
     }
-    mn_8022ED6C(jobj, mnInfo_803EFC08);
+    mn_8022ED6C(jobj, &mnInfo_803EFC08.anim);
 }
 
 void fn_802523B8(HSD_GObj* gobj)
@@ -412,7 +400,7 @@ static inline void fn_802523D8_inline(MnInfoData* data, HSD_GObj* gobj)
             HSD_JObjSetFlagsAll(child, JOBJ_HIDDEN);
         }
 
-        mn_8022ED6C(jobj, mnInfo_803EFC08);
+        mn_8022ED6C(jobj, &mnInfo_803EFC08.anim);
     }
 }
 
@@ -520,7 +508,8 @@ s32 mnInfo_80252758(void)
     HSD_GObj* gobj;
     HSD_Archive* archive;
     StaticModelDesc* model = &mnInfo_804A0958;
-    char* top_joint = mnInfo_TopJoint;
+    MnInfoDataLayout* layout = &mnInfo_803EFC08;
+    char* top_joint = layout->top_joint;
     PAD_STACK(8);
 
     mn_804D6BC8.cooldown = 5;
@@ -529,12 +518,14 @@ s32 mnInfo_80252758(void)
     mn_804A04F0.hovered_selection = 0;
 
     archive = mn_804D6BB8;
+    /* PORT: StaticModelDesc holds 32-bit disc slots; load into host pointers
+     * and store them through DP_SET. */
     {
         void* dp_[4];
         lbArchive_LoadSections(archive, &dp_[0], top_joint, &dp_[1],
-                               mnInfo_TopAnimJoint, &dp_[2],
-                               mnInfo_TopMatanimJoint, &dp_[3],
-                               mnInfo_TopShapeanimJoint, 0);
+                               layout->top_animjoint, &dp_[2],
+                               layout->top_matanim_joint, &dp_[3],
+                               layout->top_shapeanim_joint, 0);
         DP_SET(model->joint, dp_[0]);
         DP_SET(model->animjoint, dp_[1]);
         DP_SET(model->matanim_joint, dp_[2]);
@@ -548,8 +539,8 @@ s32 mnInfo_80252758(void)
 
     user_data = HSD_MemAlloc(sizeof(*user_data));
     if (user_data == NULL) {
-        OSReport(mnInfo_AssertReport);
-        __assert(mnInfo_AssertFile, 0x267, mnInfo_AssertExpr);
+        OSReport(layout->assert_report);
+        __assert(layout->assert_file, 0x267, layout->assert_expr);
     }
     initUserData(gobj, user_data);
 

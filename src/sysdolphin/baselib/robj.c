@@ -63,12 +63,10 @@ HSD_RObj* HSD_RObjGetByType(HSD_RObj* robj, u32 type, u32 subtype)
             has_type = false;
         }
 
-        if (has_type) {
-            if ((curr->flags & ROBJ_TYPE_MASK) == type &&
-                (!subtype || subtype == (curr->flags & 0xFFFFFFF)))
-            {
-                return curr;
-            }
+        if (has_type && (curr->flags & ROBJ_TYPE_MASK) == type &&
+            (!subtype || subtype == (curr->flags & 0xFFFFFFF)))
+        {
+            return curr;
         }
     }
 
@@ -89,10 +87,10 @@ static void RObjUpdateFunc(void* obj, enum_t type, HSD_ObjData* val)
 
     robj = (HSD_RObj*) obj;
     if (val->fv >= 0.5) {
-        robj->flags = robj->flags | 0x80000000;
+        robj->flags |= 0x80000000;
         return;
     }
-    robj->flags = robj->flags & 0x7fffffff;
+    robj->flags &= ~0x80000000;
 }
 
 void HSD_RObjAnim(HSD_RObj* robj)
@@ -218,17 +216,16 @@ int HSD_RObjGetGlobalPosition(HSD_RObj* robj, int type, Vec3* p)
         return 0;
     }
     for (rp = robj; rp != NULL; rp = rp->next) {
-        if (((rp->flags & ROBJ_TYPE_MASK) == REFTYPE_JOBJ ? 1 : 0) != 0) {
-            if (((rp->flags & 0x80000000) ? 1 : 0) != 0 &&
-                (unsigned) type == HSD_RObjGetConstraintType(rp))
-            {
-                HSD_ASSERT(498, rp->u.jobj);
-                HSD_JObjSetupMatrix(rp->u.jobj);
-                n += 1;
-                v.x += rp->u.jobj->mtx[0][3];
-                v.y += rp->u.jobj->mtx[1][3];
-                v.z += rp->u.jobj->mtx[2][3];
-            }
+        if (((rp->flags & ROBJ_TYPE_MASK) == REFTYPE_JOBJ ? 1 : 0) != 0 &&
+            ((rp->flags & 0x80000000) ? 1 : 0) != 0 &&
+            (unsigned) type == HSD_RObjGetConstraintType(rp))
+        {
+            HSD_ASSERT(498, rp->u.jobj);
+            HSD_JObjSetupMatrix(rp->u.jobj);
+            n += 1;
+            v.x += rp->u.jobj->mtx[0][3];
+            v.y += rp->u.jobj->mtx[1][3];
+            v.z += rp->u.jobj->mtx[2][3];
         }
     }
     if (n != 0) {
@@ -329,12 +326,10 @@ static inline HSD_RObj* inlined_HSD_RObjGetByType(HSD_RObj* robj, u32 type,
             has_type = false;
         }
 
-        if (has_type) {
-            if ((curr->flags & ROBJ_TYPE_MASK) == type &&
-                (!subtype || subtype == (curr->flags & 0xFFFFFFF)))
-            {
-                return curr;
-            }
+        if (has_type && (curr->flags & ROBJ_TYPE_MASK) == type &&
+            (!subtype || subtype == (curr->flags & 0xFFFFFFF)))
+        {
+            return curr;
         }
     }
 
@@ -355,7 +350,7 @@ static void resolveCnsOrientation(HSD_RObj* robj, void* obj,
 
     HSD_ASSERT(0x276, obj);
 
-    robj = inlined_HSD_RObjGetByType(robj, 0x10000000, 4);
+    robj = inlined_HSD_RObjGetByType(robj, REFTYPE_JOBJ, 4);
     if (robj == NULL) {
         return;
     }
@@ -454,90 +449,92 @@ static void resolveLimits(HSD_RObj* robj, void* obj,
         rp = rp->next;
     }
 
-    if (rp != NULL) {
-        for (rp = robj; rp != NULL; rp = rp->next) {
-            if (RObjHasLimitReftype(rp)) {
-                switch (rp->flags & 0xFFFFFFF) {
-                default:
-                    continue;
-                case 1:
-                    if (jobj->rotate.x < rp->u.limit) {
-                        jobj->rotate.x = rp->u.limit;
-                    }
-                    break;
+    if (rp == NULL) {
+        return;
+    }
 
-                case 2:
-                    if (jobj->rotate.x > rp->u.limit) {
-                        jobj->rotate.x = rp->u.limit;
-                    }
-                    break;
-
-                case 3:
-                    if (jobj->rotate.y < rp->u.limit) {
-                        jobj->rotate.y = rp->u.limit;
-                    }
-                    break;
-
-                case 4:
-                    if (jobj->rotate.y > rp->u.limit) {
-                        jobj->rotate.y = rp->u.limit;
-                    }
-                    break;
-
-                case 5:
-                    if (jobj->rotate.z < rp->u.limit) {
-                        jobj->rotate.z = rp->u.limit;
-                    }
-                    break;
-
-                case 6:
-                    if (jobj->rotate.z > rp->u.limit) {
-                        jobj->rotate.z = rp->u.limit;
-                    }
-                    break;
-
-                case 7:
-                    if (jobj->translate.x < rp->u.limit) {
-                        jobj->translate.x = rp->u.limit;
-                    }
-                    break;
-
-                case 8:
-                    if (jobj->translate.x > rp->u.limit) {
-                        jobj->translate.x = rp->u.limit;
-                    }
-                    break;
-
-                case 9:
-                    if (jobj->translate.y < rp->u.limit) {
-                        jobj->translate.y = rp->u.limit;
-                    }
-                    break;
-
-                case 10:
-                    if (jobj->translate.y > rp->u.limit) {
-                        jobj->translate.y = rp->u.limit;
-                    }
-                    break;
-
-                case 11:
-                    if (jobj->translate.y < rp->u.limit) {
-                        jobj->translate.y = rp->u.limit;
-                    }
-                    break;
-
-                case 12:
-                    if (jobj->translate.y > rp->u.limit) {
-                        jobj->translate.y = rp->u.limit;
-                    }
-                    break;
+    for (rp = robj; rp != NULL; rp = rp->next) {
+        if (RObjHasLimitReftype(rp)) {
+            switch (rp->flags & 0xFFFFFFF) {
+            default:
+                continue;
+            case 1:
+                if (jobj->rotate.x < rp->u.limit) {
+                    jobj->rotate.x = rp->u.limit;
                 }
-                update_mtx = true;
+                break;
+
+            case 2:
+                if (jobj->rotate.x > rp->u.limit) {
+                    jobj->rotate.x = rp->u.limit;
+                }
+                break;
+
+            case 3:
+                if (jobj->rotate.y < rp->u.limit) {
+                    jobj->rotate.y = rp->u.limit;
+                }
+                break;
+
+            case 4:
+                if (jobj->rotate.y > rp->u.limit) {
+                    jobj->rotate.y = rp->u.limit;
+                }
+                break;
+
+            case 5:
+                if (jobj->rotate.z < rp->u.limit) {
+                    jobj->rotate.z = rp->u.limit;
+                }
+                break;
+
+            case 6:
+                if (jobj->rotate.z > rp->u.limit) {
+                    jobj->rotate.z = rp->u.limit;
+                }
+                break;
+
+            case 7:
+                if (jobj->translate.x < rp->u.limit) {
+                    jobj->translate.x = rp->u.limit;
+                }
+                break;
+
+            case 8:
+                if (jobj->translate.x > rp->u.limit) {
+                    jobj->translate.x = rp->u.limit;
+                }
+                break;
+
+            case 9:
+                if (jobj->translate.y < rp->u.limit) {
+                    jobj->translate.y = rp->u.limit;
+                }
+                break;
+
+            case 10:
+                if (jobj->translate.y > rp->u.limit) {
+                    jobj->translate.y = rp->u.limit;
+                }
+                break;
+
+            case 11:
+                if (jobj->translate.y < rp->u.limit) {
+                    jobj->translate.y = rp->u.limit;
+                }
+                break;
+
+            case 12:
+                if (jobj->translate.y > rp->u.limit) {
+                    jobj->translate.y = rp->u.limit;
+                }
+                break;
             }
+            update_mtx = true;
         }
-        if (update_mtx) {
-            HSD_JObjMakeMatrix(jobj);
-        }
+    }
+    if (update_mtx) {
+        HSD_JObjMakeMatrix(jobj);
     }
 }
 
@@ -550,20 +547,21 @@ void HSD_RObjUpdateAll(HSD_RObj* robj, void* obj,
     HSD_RObj* rp;
     Vec3 vec;
 
-    if (robj != NULL) {
-        if (HSD_RObjGetGlobalPosition(robj, 1, &vec) != 0) {
-            update_func(obj, 0x35, (HSD_ObjData*) &vec);
-            update_func(obj, 0x38, NULL);
-        }
-        resolveCnsDirUp(robj, obj, update_func);
-        resolveCnsOrientation(robj, obj, update_func);
-        resolveLimits(robj, obj, update_func);
+    if (robj == NULL) {
+        return;
+    }
 
-        for (rp = robj; rp != NULL; rp = rp->next) {
-            if (RObjHasFlags(rp) && RObjHasFlags2(rp)) {
-                expEvaluate(&rp->u.exp, rp->flags & 0xFFFFFFF, obj,
-                            update_func);
-            }
+    if (HSD_RObjGetGlobalPosition(robj, 1, &vec) != 0) {
+        update_func(obj, 0x35, (HSD_ObjData*) &vec);
+        update_func(obj, 0x38, NULL);
+    }
+    resolveCnsDirUp(robj, obj, update_func);
+    resolveCnsOrientation(robj, obj, update_func);
+    resolveLimits(robj, obj, update_func);
+
+    for (rp = robj; rp != NULL; rp = rp->next) {
+        if (RObjHasFlags(rp) && RObjHasFlags2(rp)) {
+            expEvaluate(&rp->u.exp, rp->flags & 0xFFFFFFF, obj, update_func);
         }
     }
 }
@@ -616,7 +614,7 @@ HSD_RObj* HSD_RObjLoadDesc(HSD_RObjDesc* robjdesc)
             case 4:
             case 5:
             case 6:
-                robj->u.limit = 0.017453292f * robjdesc->u.limit;
+                robj->u.limit = MTXDegToRad(1) * robjdesc->u.limit;
                 break;
             default:
                 robj->u.limit = robjdesc->u.limit;
@@ -803,7 +801,7 @@ static void expEvaluate(HSD_Exp* exp, u32 type, void* obj,
         sp1C.fv = exp->expr.func(arg_buf);
     }
     if (type - 1 <= 2) {
-        sp1C.fv = sp1C.fv * 0.017453292F;
+        sp1C.fv = sp1C.fv * MTXDegToRad(1);
     }
     update_func(obj, type, &sp1C);
 }

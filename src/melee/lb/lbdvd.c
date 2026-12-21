@@ -68,6 +68,8 @@ void lbDvd_SetupVsPreloadCache(void)
 static inline void releaseEntry(PreloadEntry* entry)
 {
     if (entry->archive != NULL) {
+        /* PORT: upstream calls HSD_ArchiveReleaseNative here under
+         * TARGET_PC; melee-pc has no native-reader copy (see archive.c). */
         lbHeap_80015CA8(entry->heap, entry->archive->addr);
     }
     if (entry->raw_data != NULL) {

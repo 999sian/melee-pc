@@ -200,7 +200,7 @@ void fn_8002113C(HSD_JObj* jobj, Vec3* axis, f32 angle)
         HSD_JObjGetRotation(jobj, &rot);
         HSD_MkRotationMtx(tmpMtx, (Vec3*) &rot);
         PSMTXConcat(tmpMtx, rotMtx, result);
-        HSD_QuatLib_8037EB28(result, (Vec3*) &rot);
+        MatToEuler(result, (Vec3*) &rot);
         HSD_JObjSetRotation(jobj, &rot);
     } else {
         HSD_JObjGetRotation(jobj, &rot2);

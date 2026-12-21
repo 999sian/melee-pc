@@ -64,7 +64,7 @@ src/melee/ft/ftcamera.c
 src/melee/ft/ftchangeparam.c
 src/melee/ft/ftcliffcommon.c
 src/melee/ft/ftcmdscript.c
-src/melee/ft/ftcolanim.c
+src/melee/ft/ftcolanimlist.c
 src/melee/ft/ftcoll.c
 src/melee/ft/ftcommon.c
 src/melee/ft/ftcpuattack.c

@@ -93,7 +93,7 @@ DISC_ASSERT_SIZE(HSD_PSCmdList, 0x40);
 /* Per-bank lookup tables point into the banks: arrays of 32-bit slots holding
  * host addresses (or 0) after relocation. */
 #define PS_TEXGROUP(bank, idx) DP(HSD_PSTexGroup, psTexGroupArray[bank][idx].v)
-#define PS_FORMGROUP(bank, idx) DP(HSD_PSFormGroup, psNumCmdList[bank][idx].v)
+#define PS_FORMGROUP(bank, idx) DP(HSD_PSFormGroup, psCmdListArray[bank][idx].v)
 #define PS_CMDLIST(bank, idx) DP(HSD_PSCmdList, ptclref_804D0E5C[bank][idx].v)
 
 enum PS_AppStatus {
@@ -342,10 +342,7 @@ HSD_Particle* psGenerateParticleIDN(int linkNo, int bank, int id);
 void psKillParticle(HSD_Particle* pp);
 void psKillAllParticle(void);
 
-void psSetPointJObj(int no, HSD_JObj* jobj);
 void psSetPointJObjNodup(HSD_JObj* jobj, int no);
-
-void psClearPointJObj(void);
 
 void psDeletePntJObjwithParticle(HSD_Particle* pp);
 
@@ -358,8 +355,6 @@ void psPauseFamily(u16 idnum, int linkNo);
 void psRestartFamily(u16 idnum, int linkNo);
 
 void psSetCallback(int (**callback)(HSD_Particle* part));
-
-void psSetUserFunc(HSD_Generator* gp, HSD_PSUserFunc* userfunc);
 
 static inline void psRemoveBillboardCamera(void);
 

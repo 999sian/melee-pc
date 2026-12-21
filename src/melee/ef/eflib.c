@@ -163,9 +163,6 @@ void efLib_Init(void)
 
     HSD_JObjSetSPtclCallback(efLib_Cb_SPtcl);
     HSD_JObjSetDPtclCallback(efLib_Cb_DPtcl);
-    /* 0xA4 is the GameCube sizeof; on LP64 next/gp/freefunc widen the struct
-     * to 0xB8, so the literal left freefunc/idnum/xA2 past the end of every
-     * pool element and stomped the next one's free-list link. */
     psInitAppSRT(0, sizeof(HSD_psAppSRT));
     efAsync_QueueInit();
 
@@ -1018,7 +1015,7 @@ void efLib_Cb_DPtcl(int linkNo, int bank, int gfx_id, HSD_JObj* jobj)
     efLib_SpawnParticleEffect(bank, gfx_id, jobj, 1);
 }
 
-void efLib_Cb_ParticleRender(HSD_Particle* particle)
+int efLib_Cb_ParticleRender(HSD_Particle* particle)
 {
     Vec3 translate;
     Vec3 scale;
@@ -1044,11 +1041,8 @@ void efLib_Cb_ParticleRender(HSD_Particle* particle)
     }
 }
 
-static void (*particleCallbacks[3])(HSD_Particle* particle) = {
-    efLib_Cb_ParticleRender,
-    NULL,
-    NULL,
-};
+static HSD_PSUserFunc particleCallbacks = { efLib_Cb_ParticleRender, NULL,
+                                            NULL };
 
 // Global particle callback. Checks if the particle cmdList matches
 // bank 0 refs (0x96, 0x97, 0x98, 0x21B). If matched, attaches an
@@ -1061,7 +1055,7 @@ static bool eflib_cmdlist_is(const HSD_Generator* gen, s32 idx)
 {
     HSD_PSCmdList* cl;
 
-    if (ptclref_804D0E5C[0] == NULL || idx >= psCmdListArray[0]) {
+    if (ptclref_804D0E5C[0] == NULL || idx >= psNumCmdList[0]) {
         return false;
     }
     cl = PS_CMDLIST(0, idx);
@@ -1073,7 +1067,7 @@ void efLib_Cb_PtclAppSRTHook(HSD_Generator* gen)
     if (eflib_cmdlist_is(gen, 0x96) || eflib_cmdlist_is(gen, 0x97) ||
         eflib_cmdlist_is(gen, 0x98) || eflib_cmdlist_is(gen, 0x21B))
     {
-        hsd_8039D1E4(gen, particleCallbacks);
+        psSetUserFunc(gen, &particleCallbacks);
     }
 }
 
