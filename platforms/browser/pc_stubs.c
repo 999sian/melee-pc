@@ -98,6 +98,14 @@ bool pc_gcadapter_raw(int port, uint8_t raw[6], bool* wireless) {
 uint64_t pc_gcadapter_report_count(void) {
     return 0;
 }
+/* No UDP sockets in the page: the DSU client (src/pc/dsu.c) is native only. */
+void pc_dsu_poll(void) {}
+void pc_dsu_apply(void) {}
+bool pc_dsu_status(int port, struct PADStatus* out) {
+    (void)port;
+    (void)out;
+    return false;
+}
 
 /* Archive cache and background prewarm: the page owns disc caching. */
 bool pc_file_cache_get(const char* filename, void* dst, size_t* size) {
