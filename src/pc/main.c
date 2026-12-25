@@ -513,9 +513,10 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
              * disc arrives as one from the file picker, and it is opened
              * through SDL_IOStream (`pc_open_nod_disc`, src/pc/disc_open.h);
              * `fopen` cannot open one, so probing with it rejected every
-             * disc a phone can actually hand us. */
+             * disc a phone can actually hand us. SDL also takes the UTF-8 path
+             * Windows needs, where `fopen` misses any name outside ASCII. */
             const bool uri = strncmp(d, "content://", 10) == 0;
-            FILE* f = uri ? NULL : fopen(d, "rb");
+            SDL_IOStream* f = uri ? NULL : SDL_IOFromFile(d, "rb");
             if (d[0] == '\0' || (!uri && f == NULL)) {
                 fprintf(stderr, "%s: cannot open disc %s\n", argv[0], d);
 #if defined(__ANDROID__)
@@ -531,7 +532,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
 #endif
             }
             if (f != NULL) {
-                fclose(f);
+                SDL_CloseIO(f);
             }
             disc = d;
         }
