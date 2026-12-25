@@ -15,7 +15,8 @@
   ],
   "start": {
     "program": ["melee.exe", "Melee.app", "Melee-x86_64.AppImage", "Melee-aarch64.AppImage", "run.sh"],
-    "args": ["--game={input:game}"]
+    "args": ["--game={input:game}"],
+    "opens": "game"
   },
   "saves": [
     "{data}/USA",
