@@ -21,6 +21,13 @@ int main(int argc, char**) {
         std::cout << "PASS: asset-free release opens browser without deadlocking\n";
         return 0;
     }
+    SDL_setenv_unsafe("RECOMPLAUNCHER", "1", 1);
+    check_for_updates_async();
+    assert(managed_externally() && !g_worker.thread.joinable());
+    assert(get_state().status == Status::Idle);
+    SDL_unsetenv_unsafe("RECOMPLAUNCHER");
+    assert(!managed_externally());
+    std::cout << "PASS: no update check when RecompLauncher manages the game\n";
     std::string url = "stale URL";
     size_t size = 123;
     assert(select_best_asset({}, url, size).empty());

@@ -43,6 +43,7 @@ namespace {
 launcher::Preferences prefs;
 std::filesystem::path config_path;
 std::vector<std::string> option_rows;  // --set, as launcher.cfg rows
+constexpr const char* managed_update_text = "RecompLauncher keeps this up to date.";
 
 bool set_fullscreen(SDL_Window* window, bool fullscreen) {
 #ifdef __ANDROID__
@@ -610,7 +611,9 @@ class Launcher final : public Rml::EventListener {
         text("scale-val", std::to_string(int(prefs.scale * 100 + 0.5f)) + "%");
         text("check-updates", prefs.check_updates ? "On" : "Off");
         auto ustate = pc::updater::get_state();
-        if (ustate.status == pc::updater::Status::UpdateAvailable) {
+        if (pc::updater::managed_externally()) {
+            text("check-status", managed_update_text);
+        } else if (ustate.status == pc::updater::Status::UpdateAvailable) {
             text("check-status", "Update available: " + ustate.latest_release.tag_name);
         } else if (ustate.status == pc::updater::Status::Checking) {
             text("check-status", "Checking for updates...");
@@ -955,6 +958,10 @@ public:
         document->Show();
         text("app-version", pc::get_app_version());
         text("check-status", "Current version: " + pc::get_app_version());
+        if (pc::updater::managed_externally()) {
+            element("check-updates")->GetParentNode()->SetProperty("display", "none");
+            element("check-now")->SetProperty("display", "none");
+        }
         text("disc-note", disc_note);
         if (prefs.check_updates) {
             pc::updater::check_for_updates_async(true);
@@ -1344,7 +1351,9 @@ extern "C" void pc_launcher_configure(AuroraConfig* config) {
         }
         return false;
     };
-    if (prefs.disc.empty() || !file_accessible(prefs.disc)) {
+    // RecompLauncher passes the disc itself; leave the player's Documents alone.
+    if (!pc::updater::managed_externally() && (prefs.disc.empty() || !file_accessible(prefs.disc)))
+    {
         const char* home = std::getenv("HOME");
         const char* candidates[] = {"Documents/melee.ciso", "Documents/melee.iso",
             "Documents/game.ciso", "Documents/game.iso", "melee.ciso", "melee.iso", nullptr};
@@ -1639,6 +1648,9 @@ public:
             return {"display", "sync", "resolution", "aspect", "hud-mode", "aa", "filter",
                 "filter-mode", "custom-textures", "backend"};
         case 1:
+            // The check button is hidden when a launcher does the updating.
+            if (pc::updater::managed_externally())
+                return {"volume", "music-volume", "sfx-volume", "mute", "reverb", "fps", "scale"};
             return {"volume", "music-volume", "sfx-volume", "mute", "reverb", "fps", "scale",
                 "port-check-update"};
         case 2:
@@ -1837,7 +1849,9 @@ public:
         label("scale-val", std::to_string(int(prefs.scale * 100 + 0.5f)) + "%");
         label("menu-version", pc::get_app_version());
         auto ustate = pc::updater::get_state();
-        if (ustate.status == pc::updater::Status::UpdateAvailable) {
+        if (pc::updater::managed_externally()) {
+            label("port-update-status", managed_update_text);
+        } else if (ustate.status == pc::updater::Status::UpdateAvailable) {
             label("port-update-status", "Update available: " + ustate.latest_release.tag_name);
         } else if (ustate.status == pc::updater::Status::Checking) {
             label("port-update-status", "Checking for updates...");
@@ -2358,6 +2372,10 @@ extern "C" void pc_menu_init(SDL_Window* window) {
     if (!port_menu.document) {
         SDL_Log("F1 menu: could not load port-menu.rml");
         return;
+    }
+    if (pc::updater::managed_externally()) {
+        if (auto* e = port_menu.document->GetElementById("port-check-update"))
+            e->SetProperty("display", "none");
     }
     port_menu.document->AddEventListener(Rml::EventId::Click, &port_menu);
     port_menu.document->AddEventListener(Rml::EventId::Keydown, &port_menu);

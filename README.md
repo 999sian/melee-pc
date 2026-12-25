@@ -178,6 +178,12 @@ low-power E-cores, using about a third of one core in total.
   `user/` directory. Existing preferences are not moved automatically; copy
   your existing data there if wanted. The install directory must be writable.
   In a macOS app bundle, the marker and `user/` go in `Contents/Resources/`.
+- Started from [RecompLauncher](https://recomplauncher.com), all of that lives
+  in the folder it names in `RECOMPLAUNCHER_DATA` (`recompdata/` in the game's
+  folder, with the shader caches in `recompdata/cache/`), and the update check
+  is off because RecompLauncher installs the releases. Existing data is not
+  moved automatically; copy it from the `melee-pc` preference directory if
+  wanted.
 - Texture packs can also go in `textures/` beside the executable; enable custom
   textures in Settings and use the F1 reload action after changing a pack.
 
