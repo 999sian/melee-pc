@@ -295,8 +295,10 @@ static LONG WINAPI crash_handler(EXCEPTION_POINTERS* info) {
 
 static void usage(const char* argv0) {
     fprintf(stderr,
-        "usage: %s [--no-card] [--dvd] [disc image (iso/gcm/ciso/rvz/...)]\n"
+        "usage: %s [--no-card] [--set KEY=VALUE]... [--dvd | --game]\n"
+        "       [disc image (iso/gcm/ciso/rvz/...)]\n"
         "       %s --version | --help\n"
+        "--set changes a launcher.cfg setting, as the Settings pages do.\n"
         "No disc argument opens the launcher. MELEE_BACKEND, MELEE_VSYNC, MELEE_LOG_FILE,\n"
         "MELEE_DEBUG and the other MELEE_* knobs are documented in README.md.\n",
         argv0, argv0);
@@ -491,6 +493,20 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
                 usage(argv[0]);
             }
             d = argv[++i];
+        } else if (strcmp(argv[i], "--game") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "%s: --game needs a disc path\n", argv[0]);
+                usage(argv[0]);
+            }
+            d = argv[++i];
+        } else if (strncmp(argv[i], "--game=", 7) == 0) {
+            d = argv[i] + 7;
+        } else if (strcmp(argv[i], "--set") == 0) {
+            if (i + 1 >= argc || strchr(argv[i + 1], '=') == NULL) {
+                fprintf(stderr, "%s: --set needs KEY=VALUE\n", argv[0]);
+                usage(argv[0]);
+            }
+            pc_launcher_set_option(argv[++i]);
         } else if (strcmp(argv[i], "--no-card") == 0) {
             card = false;
         } else if (strcmp(argv[i], "--version") == 0) {

@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include <future>
+#include <sstream>
 #include <thread>
 #include <unistd.h>
 
@@ -172,6 +173,12 @@ int main(int argc, char** argv) {
     controls = load_preferences(config);
     assert(controls.keys == default_keys);
     assert(controls.menu_button == SDL_GAMEPAD_BUTTON_BACK);
+    // --set rows go over the loaded file; a bad value leaves the setting alone.
+    auto overridden = load_preferences(config);
+    overridden.volume = 0.5f;
+    std::istringstream rows("msaa 4\nvsync 0\nvolume 9\nunknown 1\n");
+    read_preferences(rows, overridden);
+    assert(overridden.msaa == 4 && !overridden.vsync && overridden.volume == 0.5f);
     assert(!save_preferences(dir / "missing" / "config", prefs, error));
     assert(!error.empty());
     std::filesystem::remove_all(dir);

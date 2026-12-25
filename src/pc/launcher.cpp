@@ -35,12 +35,14 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <sys/stat.h>
 #include <vector>
 
 namespace {
 launcher::Preferences prefs;
 std::filesystem::path config_path;
+std::vector<std::string> option_rows;  // --set, as launcher.cfg rows
 
 bool set_fullscreen(SDL_Window* window, bool fullscreen) {
 #ifdef __ANDROID__
@@ -1308,9 +1310,20 @@ public:
 };
 }  // namespace
 
+extern "C" void pc_launcher_set_option(const char* key_value) {
+    std::string row(key_value);
+    if (const auto equals = row.find('='); equals != std::string::npos)
+        row[equals] = ' ';
+    option_rows.push_back(std::move(row));
+}
+
 extern "C" void pc_launcher_configure(AuroraConfig* config) {
     config_path = std::filesystem::path(config->userPath ? config->userPath : ".") / "launcher.cfg";
     prefs = launcher::load_preferences(config_path);
+    for (const auto& option : option_rows) {
+        std::istringstream row(option);
+        launcher::read_preferences(row, prefs);
+    }
     pc_dsu_set_enabled(prefs.dsu);
     pc_net_set_input_delay(prefs.net_delay);
     if (prefs.install_id == 0) {

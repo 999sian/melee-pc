@@ -5,6 +5,7 @@
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_gamepad.h>
 #include <filesystem>
+#include <istream>
 #include <string>
 
 namespace launcher {
@@ -61,6 +62,8 @@ struct Preferences {
 DiscInfo inspect_disc(const std::string& path);
 Verification verify_disc(
     const std::string& path, std::atomic_bool& cancel, std::atomic_uint& progress);
+/* Apply launcher.cfg rows; unknown keys and invalid values are ignored. */
+void read_preferences(std::istream& file, Preferences& prefs);
 Preferences load_preferences(const std::filesystem::path& path);
 bool save_preferences(
     const std::filesystem::path& path, const Preferences& prefs, std::string& error);

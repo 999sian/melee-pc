@@ -301,9 +301,7 @@ Verification verify_disc(
     return {VerifyState::Verified, "Verified / matches the original USA revision 2 disc."};
 }
 
-Preferences load_preferences(const std::filesystem::path& path) {
-    Preferences prefs;
-    std::ifstream file(path);
+void read_preferences(std::istream& file, Preferences& prefs) {
     std::string line;
     while (std::getline(file, line)) {
         std::istringstream row(line);
@@ -422,6 +420,12 @@ Preferences load_preferences(const std::filesystem::path& path) {
             row >> std::hex >> prefs.install_id;
         }
     }
+}
+
+Preferences load_preferences(const std::filesystem::path& path) {
+    Preferences prefs;
+    std::ifstream file(path);
+    read_preferences(file, prefs);
     return prefs;
 }
 

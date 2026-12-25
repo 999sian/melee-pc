@@ -242,7 +242,8 @@ per-device `.controller` files; keyboard bindings and the menu shortcut share
 | `MELEE_DSU=0\|1` | Force the DSU client off or on, overriding the launcher setting. `MELEE_DSU_SERVER=host:port` pins the server; `MELEE_DSU_INVERT_Y=1` flips stick Y; `MELEE_DSU_KEEP_GAMEPADS=1` leaves NSO GC Driver's virtual gamepad to SDL. |
 | `MELEE_SLP_DIR=<dir>` | Record every VS match, offline or netplay, as a Slippi replay `<dir>/Game_YYYYMMDDTHHMMSS.slp` (replay format 3.18.0) that Slippi Launcher, slippi-js stats, Clippi and overlays read. Only frames no rollback can change are written, so both netplay peers' files hold the same frames. Off by default. |
 | `--no-card` | Boot without a memory card. |
-| `--dvd <image>` | Explicit form of the positional disc argument. |
+| `--dvd <image>`, `--game <image>`, `--game=<image>` | Explicit forms of the positional disc argument. |
+| `--set <key>=<value>` | Change one `launcher.cfg` setting, such as `--set msaa=4`, as the Settings pages do: it is saved, and an unknown key or invalid value is ignored. Repeatable. |
 | `--version` | Print the build version and exit. |
 
 Diagnostic knobs (`MELEE_DEBUG`, `MELEE_FPS`, `MELEE_HEAP_CHECK`, the
