@@ -11,6 +11,8 @@ A native PC port of Super Smash Bros. Melee (NTSC-U 1.02), built from
 compatibility layer with a WebGPU backend) and SDL3. Same approach as
 [dusklight](https://github.com/TwilitRealm/dusklight).
 
+<a href="https://recomplauncher.com/game/melee-pc"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 You need your own disc image. **No game data ships here.** The decompiled game
 code is not licensed and is not relicensed by this project; only the port code
 is GPL-3.0-or-later. Details under [License](#license).
