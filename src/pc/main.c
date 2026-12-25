@@ -568,7 +568,8 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
 #endif
 
     char* user_path = pc_get_pref_path();
-    if (user_path == NULL) {
+    char* cache_path = pc_get_cache_path();
+    if (user_path == NULL || cache_path == NULL) {
         fprintf(stderr, "Could not create game data directory: %s\n", SDL_GetError());
         return 1;
     }
@@ -580,7 +581,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
         .resourcesPath = resources_path[0] != '\0' ? resources_path : NULL,
         /* MELEE_CACHE_DIR: two instances on one machine (netplay testing)
          * must not share the pipeline-cache SQLite file. */
-        .cachePath = getenv("MELEE_CACHE_DIR") ? getenv("MELEE_CACHE_DIR") : user_path,
+        .cachePath = getenv("MELEE_CACHE_DIR") ? getenv("MELEE_CACHE_DIR") : cache_path,
         .msaa = 1,
         .maxTextureAnisotropy = 16,
         /* MELEE_VSYNC=0 picks Mailbox/Immediate instead of FifoRelaxed; some
