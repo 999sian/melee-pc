@@ -301,6 +301,28 @@ Verification verify_disc(
     return {VerifyState::Verified, "Verified / matches the original USA revision 2 disc."};
 }
 
+static bool is_quoted(const std::string& value) {
+    std::istringstream in(value);
+    std::string content;
+    return value.rfind('"', 0) == 0 && in >> std::quoted(content) &&
+           in.peek() == std::istringstream::traits_type::eof();
+}
+
+std::string option_row(const std::string& key_value) {
+    const auto equals = key_value.find('=');
+    if (equals == std::string::npos)
+        return key_value;
+    const std::string key = key_value.substr(0, equals), value = key_value.substr(equals + 1);
+    std::ostringstream row;
+    row << key << ' ';
+    // The keys read_preferences() reads with std::quoted.
+    if ((key == "disc" || key == "net_name" || key == "net_target") && !is_quoted(value))
+        row << std::quoted(value);
+    else
+        row << value;
+    return row.str();
+}
+
 void read_preferences(std::istream& file, Preferences& prefs) {
     std::string line;
     while (std::getline(file, line)) {

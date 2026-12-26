@@ -62,6 +62,8 @@ struct Preferences {
 DiscInfo inspect_disc(const std::string& path);
 Verification verify_disc(
     const std::string& path, std::atomic_bool& cancel, std::atomic_uint& progress);
+/* "KEY=VALUE" as a launcher.cfg row, with a string value quoted as the file has it. */
+std::string option_row(const std::string& key_value);
 /* Apply launcher.cfg rows; unknown keys and invalid values are ignored. */
 void read_preferences(std::istream& file, Preferences& prefs);
 Preferences load_preferences(const std::filesystem::path& path);

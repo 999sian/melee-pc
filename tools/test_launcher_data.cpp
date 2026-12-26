@@ -179,6 +179,28 @@ int main(int argc, char** argv) {
     std::istringstream rows("msaa 4\nvsync 0\nvolume 9\nunknown 1\n");
     read_preferences(rows, overridden);
     assert(overridden.msaa == 4 && !overridden.vsync && overridden.volume == 0.5f);
+    // --set KEY=VALUE: a string value is quoted for the parser, a number is not.
+    auto set_option = [&](const std::string& key_value) {
+        std::istringstream row(option_row(key_value));
+        read_preferences(row, overridden);
+    };
+    for (const char* path :
+        {"/tmp/Melee Images/game=a.iso", R"(C:\Melee Images\new\game.iso)",
+            R"(\\server\share\game.iso)", R"(/tmp/a "quoted" disc.iso)", R"("half quoted.iso)", ""})
+    {
+        set_option(std::string("disc=") + path);
+        assert(overridden.disc == path);
+    }
+    set_option(R"(disc="C:\\Melee Images\\game.iso")");  // already as launcher.cfg has it
+    assert(overridden.disc == R"(C:\Melee Images\game.iso)");
+    set_option("net_name=bob");
+    set_option("net_target=\"BOB#ABCD\"");
+    assert(overridden.net_name == "BOB" && overridden.net_target == "BOB#ABCD");
+    set_option("net_name=");  // a name is required, a friend's code is not
+    set_option("net_target=");
+    assert(overridden.net_name == "BOB" && overridden.net_target.empty());
+    set_option("volume=0.25");
+    assert(option_row("volume=0.25") == "volume 0.25" && overridden.volume == 0.25f);
     assert(!save_preferences(dir / "missing" / "config", prefs, error));
     assert(!error.empty());
     std::filesystem::remove_all(dir);

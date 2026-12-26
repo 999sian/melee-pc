@@ -1318,10 +1318,7 @@ public:
 }  // namespace
 
 extern "C" void pc_launcher_set_option(const char* key_value) {
-    std::string row(key_value);
-    if (const auto equals = row.find('='); equals != std::string::npos)
-        row[equals] = ' ';
-    option_rows.push_back(std::move(row));
+    option_rows.push_back(launcher::option_row(key_value));
 }
 
 extern "C" void pc_launcher_configure(AuroraConfig* config) {
