@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iomanip>
 #include <memory>
+#include <random>
 #include <sstream>
 #include <vector>
 
@@ -301,9 +302,29 @@ Verification verify_disc(
     return {VerifyState::Verified, "Verified / matches the original USA revision 2 disc."};
 }
 
-Preferences load_preferences(const std::filesystem::path& path) {
-    Preferences prefs;
-    std::ifstream file(path);
+static bool is_quoted(const std::string& value) {
+    std::istringstream in(value);
+    std::string content;
+    return value.rfind('"', 0) == 0 && in >> std::quoted(content) &&
+           in.peek() == std::istringstream::traits_type::eof();
+}
+
+std::string option_row(const std::string& key_value) {
+    const auto equals = key_value.find('=');
+    if (equals == std::string::npos)
+        return key_value;
+    const std::string key = key_value.substr(0, equals), value = key_value.substr(equals + 1);
+    std::ostringstream row;
+    row << key << ' ';
+    // The keys read_preferences() reads with std::quoted.
+    if ((key == "disc" || key == "net_name" || key == "net_target") && !is_quoted(value))
+        row << std::quoted(value);
+    else
+        row << value;
+    return row.str();
+}
+
+void read_preferences(std::istream& file, Preferences& prefs) {
     std::string line;
     while (std::getline(file, line)) {
         std::istringstream row(line);
@@ -422,6 +443,12 @@ Preferences load_preferences(const std::filesystem::path& path) {
             row >> std::hex >> prefs.install_id;
         }
     }
+}
+
+Preferences load_preferences(const std::filesystem::path& path) {
+    Preferences prefs;
+    std::ifstream file(path);
+    read_preferences(file, prefs);
     return prefs;
 }
 
@@ -484,5 +511,17 @@ bool save_preferences(
         error = "Could not save launcher settings.";
     }
     return ok;
+}
+
+bool configure_preferences(const std::filesystem::path& path,
+    const std::vector<std::string>& option_rows, Preferences& prefs, std::string& error) {
+    const Preferences loaded = prefs = load_preferences(path);
+    for (const auto& option : option_rows) {
+        std::istringstream row(option);
+        read_preferences(row, prefs);
+    }
+    if (prefs.install_id == 0)
+        prefs.install_id = std::random_device{}() | uint64_t(std::random_device{}()) << 32 | 1;
+    return prefs == loaded || save_preferences(path, prefs, error);
 }
 }  // namespace launcher

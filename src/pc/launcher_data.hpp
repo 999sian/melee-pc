@@ -5,7 +5,9 @@
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_gamepad.h>
 #include <filesystem>
+#include <istream>
 #include <string>
+#include <vector>
 
 namespace launcher {
 struct DiscInfo {
@@ -57,11 +59,21 @@ struct Preferences {
     float music_volume = 1.0f;
     float sfx_volume = 1.0f;
     uint64_t install_id = 0;  // random once per install (LAN host election); 0 = not yet
+
+    bool operator==(const Preferences&) const = default;
 };
 DiscInfo inspect_disc(const std::string& path);
 Verification verify_disc(
     const std::string& path, std::atomic_bool& cancel, std::atomic_uint& progress);
+/* "KEY=VALUE" as a launcher.cfg row, with a string value quoted as the file has it. */
+std::string option_row(const std::string& key_value);
+/* Apply launcher.cfg rows; unknown keys and invalid values are ignored. */
+void read_preferences(std::istream& file, Preferences& prefs);
 Preferences load_preferences(const std::filesystem::path& path);
 bool save_preferences(
     const std::filesystem::path& path, const Preferences& prefs, std::string& error);
+/* Load launcher.cfg, apply the --set rows and give a new install its id. The file is only
+ * written when that changed a setting; false when it could not be. */
+bool configure_preferences(const std::filesystem::path& path,
+    const std::vector<std::string>& option_rows, Preferences& prefs, std::string& error);
 }  // namespace launcher
