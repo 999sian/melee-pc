@@ -203,6 +203,27 @@ int main(int argc, char** argv) {
     assert(option_row("volume=0.25") == "volume 0.25" && overridden.volume == 0.25f);
     assert(!save_preferences(dir / "missing" / "config", prefs, error));
     assert(!error.empty());
+    // --set is saved at the start, without waiting for a disc.
+    std::filesystem::remove(config);
+    Preferences started;
+    assert(configure_preferences(config, {"msaa 4"}, started, error));
+    loaded = load_preferences(config);
+    assert(loaded.msaa == 4 && loaded.install_id != 0);  // a new install, in the same save
+    assert(configure_preferences(config, {"vsync 0"}, started, error));
+    assert(!load_preferences(config).vsync && load_preferences(config).msaa == 4);
+    assert(load_preferences(config).install_id == loaded.install_id);
+    // Nothing changed: a save would drop the comment.
+    {
+        std::ofstream f(config, std::ios::app);
+        f << "# mine\n";
+    }
+    const auto size = std::filesystem::file_size(config);
+    assert(configure_preferences(config, {}, started, error));
+    assert(configure_preferences(config, {"vsync 0", "msaa 3", "unknown 1"}, started, error));
+    assert(std::filesystem::file_size(config) == size);
+    error.clear();
+    assert(!configure_preferences(dir / "missing" / "config", {"msaa 4"}, started, error));
+    assert(!error.empty() && started.msaa == 4);  // still used for this start
     std::filesystem::remove_all(dir);
     std::cout << "PASS: disc validation, cancellation, mismatch, preferences and write errors\n";
     if (argc > 1) {

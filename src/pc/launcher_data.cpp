@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iomanip>
 #include <memory>
+#include <random>
 #include <sstream>
 #include <vector>
 
@@ -510,5 +511,17 @@ bool save_preferences(
         error = "Could not save launcher settings.";
     }
     return ok;
+}
+
+bool configure_preferences(const std::filesystem::path& path,
+    const std::vector<std::string>& option_rows, Preferences& prefs, std::string& error) {
+    const Preferences loaded = prefs = load_preferences(path);
+    for (const auto& option : option_rows) {
+        std::istringstream row(option);
+        read_preferences(row, prefs);
+    }
+    if (prefs.install_id == 0)
+        prefs.install_id = std::random_device{}() | uint64_t(std::random_device{}()) << 32 | 1;
+    return prefs == loaded || save_preferences(path, prefs, error);
 }
 }  // namespace launcher

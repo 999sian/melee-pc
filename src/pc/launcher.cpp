@@ -29,13 +29,11 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
-#include <random>
 #include <cstdlib>
 #include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <sstream>
 #include <sys/stat.h>
 #include <vector>
 
@@ -1323,19 +1321,11 @@ extern "C" void pc_launcher_set_option(const char* key_value) {
 
 extern "C" void pc_launcher_configure(AuroraConfig* config) {
     config_path = std::filesystem::path(config->userPath ? config->userPath : ".") / "launcher.cfg";
-    prefs = launcher::load_preferences(config_path);
-    for (const auto& option : option_rows) {
-        std::istringstream row(option);
-        launcher::read_preferences(row, prefs);
-    }
+    std::string error;
+    if (!launcher::configure_preferences(config_path, option_rows, prefs, error))
+        SDL_Log("%s", error.c_str());
     pc_dsu_set_enabled(prefs.dsu);
     pc_net_set_input_delay(prefs.net_delay);
-    if (prefs.install_id == 0) {
-        prefs.install_id = std::random_device{}() | uint64_t(std::random_device{}()) << 32 | 1;
-        std::string error;
-        if (!launcher::save_preferences(config_path, prefs, error))
-            SDL_Log("%s", error.c_str());
-    }
 #if defined(__APPLE__) || defined(TARGET_OS_IPHONE)
     auto file_accessible = [](const std::filesystem::path& path) -> bool {
         std::error_code ec;
