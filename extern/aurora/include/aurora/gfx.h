@@ -40,6 +40,10 @@ bool aurora_vsync_enabled(void);
  * time here so known pipeline configs become compiled PSOs before a match,
  * not during. */
 uint32_t aurora_wait_pipelines(uint32_t max_wait_ms);
+/* Cached pipelines still to build for the scene's own render target. The
+ * single-sampled offscreen variants queued behind them are not counted when
+ * worker threads go on building them during play; without workers they are. */
+uint32_t aurora_scene_pipelines_left(void);
 /* Android match history only prioritizes configurations already accepted by
  * this device. Zero clears the context. Budget may overrun by one compile. */
 uint32_t aurora_set_pipeline_scene(uint64_t scene_id, uint32_t max_wait_ms);

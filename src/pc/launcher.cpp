@@ -224,9 +224,11 @@ void dialog_done(void* userdata, const char* const* files, int) {
  * idle time. Until a config is compiled, every draw that needs it is skipped
  * (issue #46), so the drain finishing before a match is the difference between
  * a match that pops and one that does not. The launcher is the one screen
- * where the player is already waiting; spend it there. */
+ * where the player is already waiting; spend it there. With MSAA half of the
+ * queue is the offscreen variants of the same configs: the workers finish those
+ * behind the title screen, so they are not waited for. */
 static uint32_t pending_pipelines() {
-    return aurora_wait_pipelines(0);
+    return aurora_scene_pipelines_left();
 }
 
 /* The platform, as a class on the launcher's <body>: launcher.rcss hides
@@ -2370,7 +2372,7 @@ extern "C" void pc_menu_update(void) {
                  * pipeline is not built yet is skipped, and that is what a pop
                  * in the first minutes of a fresh install actually is. */
                 std::string text = std::to_string(int(aurora_get_fps() + 0.5f)) + " FPS";
-                const uint32_t pending = pending_pipelines();
+                const uint32_t pending = aurora_wait_pipelines(0);
                 if (pending > 0)
                     text += " \xc2\xb7 " + std::to_string(pending) + " shaders";
                 port_menu.counter->GetElementById("count")->SetInnerRML(text);

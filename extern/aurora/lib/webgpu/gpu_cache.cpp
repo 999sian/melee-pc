@@ -222,81 +222,95 @@ static bool cache_init() {
   return true;
 }
 
-size_t load_from_cache(void const* key, size_t keySize, void* value, size_t valueSize, void*) {
+/* Dawn asks for an entry twice in a row on one thread: its size, then its
+ * bytes. The size sits behind the blob in the row, so the first call already
+ * reads the whole blob. Keep what it read: the second call then needs neither
+ * the database nor the lock, and the workers can unpack side by side. */
+struct LoadStash {
+  XXH128_hash_t key{};
+  std::vector<uint8_t> stored;
+  size_t size = 0;
+  bool compressed = false;
+  bool valid = false;
+};
+static thread_local LoadStash load_stash;
+
+static bool read_row(const XXH128_hash_t& keyHash, LoadStash& stash) {
   std::lock_guard lock(cache_mutex);
+  stash.valid = false;
 
   if (!cache_init()) {
-    return 0;
+    return false;
   }
 
   sqlite::Transaction tx(db, Log);
   if (!tx) {
     Log.error("Failed to open load transaction");
-    return 0;
+    return false;
   }
 
-  const auto keyHash = XXH128(key, keySize, 0);
   check(sqlite3_bind_blob(load_stmt, 1, &keyHash, sizeof(keyHash), SQLITE_TRANSIENT));
-
   const auto ret = sqlite3_step(load_stmt);
-  size_t foundSize;
-  bool loadSucceeded = false;
   if (ret == SQLITE_ROW) {
-    // Hit
-    const auto foundPtr = sqlite3_column_blob(load_stmt, 0);
-    foundSize = sqlite3_column_int64(load_stmt, 1);
-    const bool compressed = sqlite3_column_int(load_stmt, 2) != 0;
-
-    if (value && valueSize == foundSize) {
-      loadSucceeded = true;
-      if (compressed) {
-#if defined(AURORA_CACHE_USE_ZSTD)
-        const auto compSize = sqlite3_column_bytes(load_stmt, 0);
-        const auto zstdRet = ZSTD_decompress(value, valueSize, foundPtr, compSize);
-        if (ZSTD_isError(zstdRet)) {
-          Log.error("zstd decompression error: {}", ZSTD_getErrorName(zstdRet));
-          foundSize = 0;
-          loadSucceeded = false;
-        } else if (zstdRet != foundSize) {
-          Log.error("zstd decompression size mismatch: expected {}, got {}", foundSize, zstdRet);
-          foundSize = 0;
-          loadSucceeded = false;
-        }
-#else
-        Log.error("Cache entry is zstd-compressed but zstd support is disabled");
-        foundSize = 0;
-        loadSucceeded = false;
-#endif
-      } else {
-        if (foundSize != 0 && !foundPtr) {
-          Log.error("Cache entry is missing raw value data");
-          foundSize = 0;
-          loadSucceeded = false;
-        } else if (foundSize != 0) {
-          std::memcpy(value, foundPtr, foundSize);
-        }
-      }
+    const auto* ptr = static_cast<const uint8_t*>(sqlite3_column_blob(load_stmt, 0));
+    const auto bytes = static_cast<size_t>(sqlite3_column_bytes(load_stmt, 0));
+    stash.size = static_cast<size_t>(sqlite3_column_int64(load_stmt, 1));
+    stash.compressed = sqlite3_column_int(load_stmt, 2) != 0;
+    if (ptr != nullptr) {
+      stash.stored.assign(ptr, ptr + bytes);
+    } else {
+      stash.stored.clear();
     }
+    stash.key = keyHash;
+    stash.valid = true;
   } else if (ret == SQLITE_DONE) {
-    // Miss
-    foundSize = 0;
     ++cache_counters.misses;
   } else {
     Log.error("Looking up cache key failed: {}", sqlite3_errmsg(db));
+  }
+  check(sqlite3_reset(load_stmt));
+  return stash.valid;
+}
+
+size_t load_from_cache(void const* key, size_t keySize, void* value, size_t valueSize, void*) {
+  const auto keyHash = XXH128(key, keySize, 0);
+  auto& stash = load_stash;
+  if (!(stash.valid && XXH128_isEqual(stash.key, keyHash)) && !read_row(keyHash, stash)) {
     return 0;
   }
-
-  check(sqlite3_reset(load_stmt));
-
-  if (loadSucceeded) {
-    cache_keys_used.push_back(keyHash);
-    /* Dawn asks for the size first (value == nullptr), then for the data;
-     * only the second call is a hit. */
-    ++cache_counters.hits;
-    cache_counters.hitBytes += foundSize;
+  if (value == nullptr || valueSize != stash.size) {
+    return stash.size;
   }
 
-  return foundSize;
+  stash.valid = false; // one use: a later lookup asks the database again
+  if (stash.compressed) {
+#if defined(AURORA_CACHE_USE_ZSTD)
+    const auto zstdRet = ZSTD_decompress(value, valueSize, stash.stored.data(), stash.stored.size());
+    if (ZSTD_isError(zstdRet)) {
+      Log.error("zstd decompression error: {}", ZSTD_getErrorName(zstdRet));
+      return 0;
+    }
+    if (zstdRet != stash.size) {
+      Log.error("zstd decompression size mismatch: expected {}, got {}", stash.size, zstdRet);
+      return 0;
+    }
+#else
+    Log.error("Cache entry is zstd-compressed but zstd support is disabled");
+    return 0;
+#endif
+  } else {
+    if (stash.stored.size() != stash.size) {
+      Log.error("Cache entry is missing raw value data");
+      return 0;
+    }
+    std::memcpy(value, stash.stored.data(), stash.size);
+  }
+
+  std::lock_guard lock(cache_mutex);
+  cache_keys_used.push_back(keyHash);
+  ++cache_counters.hits;
+  cache_counters.hitBytes += stash.size;
+  return stash.size;
 }
 
 void store_to_cache(void const* key, size_t keySize, void const* value, size_t valueSize, void*) {
