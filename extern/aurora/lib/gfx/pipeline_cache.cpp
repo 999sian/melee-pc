@@ -111,6 +111,7 @@ static absl::flat_hash_map<HashType, KnownPipeline> g_knownPipelines;
 static std::optional<uint64_t> g_pipelineLayoutKey;
 static std::deque<PendingPipeline> g_pipelineQueue;
 static std::deque<PendingPipeline> g_backgroundPipelineQueue;
+static std::deque<PipelineRef> g_sceneWarmup; // the scene's own rows of that queue, in order; same mutex
 static absl::flat_hash_set<PipelineRef> g_pendingPipelines;
 static uint64_t g_pipelineScene = 0; // guarded by g_pipelineMutex
 static absl::flat_hash_map<uint64_t, absl::flat_hash_set<HashType>> g_scenePipelines;
@@ -1557,15 +1558,28 @@ void rebuild_pipeline_cache() {
   /* Rare (startup, MSAA or normal-buffer changes) and it re-queues every
    * known config, so it belongs next to the build counts. */
   Log.info("Queueing {} known pipeline configs for render target layout {:016x}", known.size(), scene.key);
-  for (const auto& pipeline : known) {
-    std::visit(
-        [&](const auto& config) {
-          resolve_pipeline(pipeline.type, config, scene, PipelinePriority::Background);
-          if (offscreen.key != scene.key) {
-            resolve_pipeline(pipeline.type, config, offscreen, PipelinePriority::Background);
-          }
-        },
-        pipeline.config);
+  /* With MSAA every config exists twice: for the scene, and single-sampled for
+   * the few draws that go to an offscreen copy. Queue all the scene ones first,
+   * so a host that waits for them (scene_pipelines_left) does not also wait for
+   * the offscreen ones; those follow behind. */
+  const auto queue_all = [&](const RenderTargetLayout& layout) {
+    std::deque<PipelineRef> refs;
+    for (const auto& pipeline : known) {
+      refs.push_back(std::visit(
+          [&](const auto& config) {
+            return resolve_pipeline(pipeline.type, config, layout, PipelinePriority::Background);
+          },
+          pipeline.config));
+    }
+    return refs;
+  };
+  auto sceneRefs = queue_all(scene);
+  {
+    std::lock_guard lock{g_pipelineMutex};
+    g_sceneWarmup = std::move(sceneRefs);
+  }
+  if (offscreen.key != scene.key) {
+    queue_all(offscreen);
   }
 }
 
@@ -1668,6 +1682,7 @@ void shutdown_pipeline_cache() {
   g_backgroundPipelineQueue.clear();
   g_pendingPipelines.clear();
   g_deviceBuilt.clear();
+  g_sceneWarmup.clear();
 
   queuedPipelines = 0;
   createdPipelines = 0;
@@ -1767,6 +1782,21 @@ uint32_t wait_pipelines(uint32_t maxWaitMs) {
   return static_cast<uint32_t>(g_pendingPipelines.size());
 }
 
+uint32_t scene_pipelines_left() {
+  std::lock_guard lock{g_pipelineMutex};
+  // Without workers nothing builds the offscreen rows once frames start, so they count too.
+  if (!g_hasPipelineThread) {
+    return static_cast<uint32_t>(g_pendingPipelines.size());
+  }
+  // Several workers finish slightly out of order: a built row behind a pending one
+  // still counts, and the result is 0 only once every one of them is built.
+  while (!g_sceneWarmup.empty() && !g_pendingPipelines.contains(g_sceneWarmup.front())) {
+    g_sceneWarmup.pop_front();
+  }
+  return static_cast<uint32_t>(g_sceneWarmup.size());
+}
+
 } // namespace aurora::gfx
 
 uint32_t aurora_wait_pipelines(uint32_t max_wait_ms) { return aurora::gfx::wait_pipelines(max_wait_ms); }
+uint32_t aurora_scene_pipelines_left(void) { return aurora::gfx::scene_pipelines_left(); }
