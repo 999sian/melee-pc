@@ -1320,7 +1320,10 @@ extern "C" void pc_launcher_set_option(const char* key_value) {
 }
 
 extern "C" void pc_launcher_configure(AuroraConfig* config) {
-    config_path = std::filesystem::path(config->userPath ? config->userPath : ".") / "launcher.cfg";
+    // userPath is UTF-8, which a char path is not on every Windows toolchain.
+    const char* user_path = config->userPath ? config->userPath : ".";
+    config_path =
+        std::filesystem::path(reinterpret_cast<const char8_t*>(user_path)) / "launcher.cfg";
     std::string error;
     if (!launcher::configure_preferences(config_path, option_rows, prefs, error))
         SDL_Log("%s", error.c_str());

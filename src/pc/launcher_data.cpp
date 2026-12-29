@@ -17,14 +17,12 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #define fsync _commit
-#if defined(_MSC_VER)
-static inline int mkstemp(char* tmpl) {
-    char* name = _mktemp(tmpl);
-    if (!name)
+// mkstemp, but wide: Windows reads a char path in the ANSI code page, not as UTF-8.
+static int mkstemp(wchar_t* tmpl) {
+    if (!_wmktemp(tmpl))
         return -1;
-    return _open(name, _O_CREAT | _O_EXCL | _O_RDWR | _O_BINARY, _S_IREAD | _S_IWRITE);
+    return _wopen(tmpl, _O_CREAT | _O_EXCL | _O_RDWR | _O_BINARY, _S_IREAD | _S_IWRITE);
 }
-#endif
 #else
 #include <unistd.h>
 #endif
@@ -460,7 +458,8 @@ Preferences load_preferences(const std::filesystem::path& path) {
 bool save_preferences(
     const std::filesystem::path& path, const Preferences& prefs, std::string& error) {
     // A sibling temporary file keeps replacement atomic on the preference filesystem.
-    std::string pattern = path.string() + ".XXXXXX";
+    std::filesystem::path::string_type pattern =
+        (std::filesystem::path(path) += ".XXXXXX").native();
     int fd = mkstemp(pattern.data());
     if (fd < 0) {
         error = "Could not save launcher settings: " + std::string(std::strerror(errno));

@@ -236,6 +236,13 @@ int main(int argc, char** argv) {
     error.clear();
     assert(!configure_preferences(dir / "missing" / "config", {"msaa 4"}, started, error));
     assert(!error.empty() && started.msaa == 4);  // still used for this start
+    // A folder name outside any one ANSI code page, as a Windows user name can be.
+    const auto unicode_dir = dir / u8"Zoë Łódź メレー";
+    std::filesystem::create_directories(unicode_dir);
+    assert(configure_preferences(unicode_dir / "launcher.cfg", {"msaa 4"}, started, error));
+    assert(load_preferences(unicode_dir / "launcher.cfg").msaa == 4);
+    assert(configure_preferences(unicode_dir / "launcher.cfg", {"msaa 1"}, started, error));
+    assert(load_preferences(unicode_dir / "launcher.cfg").msaa == 1);
     std::filesystem::remove_all(dir);
     std::cout << "PASS: disc validation, cancellation, mismatch, preferences and write errors\n";
     if (argc > 1) {
