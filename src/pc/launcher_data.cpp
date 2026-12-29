@@ -443,7 +443,9 @@ void read_preferences(std::istream& file, Preferences& prefs) {
             if (row >> value && std::isfinite(value) && value >= 0.0f && value <= 1.0f)
                 (key == "music_volume" ? prefs.music_volume : prefs.sfx_volume) = value;
         } else if (key == "install_id") {
-            row >> std::hex >> prefs.install_id;
+            uint64_t value;
+            if (row >> std::hex >> value)
+                prefs.install_id = value;
         }
     }
 }

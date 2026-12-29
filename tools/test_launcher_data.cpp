@@ -220,6 +220,10 @@ int main(int argc, char** argv) {
     assert(configure_preferences(config, {"vsync 0"}, started, error));
     assert(!load_preferences(config).vsync && load_preferences(config).msaa == 4);
     assert(load_preferences(config).install_id == loaded.install_id);
+    assert(configure_preferences(config, {"install_id rubbish"}, started, error));
+    assert(load_preferences(config).install_id == loaded.install_id);
+    assert(configure_preferences(config, {"install_id 1f"}, started, error));
+    assert(load_preferences(config).install_id == 0x1f);
     // Nothing changed: a save would drop the comment.
     {
         std::ofstream f(config, std::ios::app);
