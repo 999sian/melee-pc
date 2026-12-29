@@ -38,6 +38,9 @@ struct UpdateState {
     bool restart_supported = false;
 };
 
+/* Started by RecompLauncher, which installs every release itself: no checks,
+ * downloads or restarts of our own. */
+bool managed_externally();
 void check_for_updates_async(bool include_prereleases = true);
 void start_download_async();
 void cancel();

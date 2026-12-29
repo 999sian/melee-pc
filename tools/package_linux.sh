@@ -70,6 +70,9 @@ cp -r "${ROOT_DIR}/resources" "${APPDIR}/usr/bin/resources"
 gzip -dc "${ROOT_DIR}/tools/initial_pipeline_cache.db.gz" \
     > "${APPDIR}/usr/bin/initial_pipeline_cache.db"
 
+# RecompLauncher reads this from the root of the AppImage and of the tarball.
+cp "${ROOT_DIR}/recomplauncher.json" "${APPDIR}/"
+
 echo "=== Generating AppImage ==="
 ARCH="${ARCH}" "${TOOLS_DIR}/appimagetool" "${APPDIR}" "${DIST_DIR}/Melee-${ARCH}.AppImage"
 
@@ -85,6 +88,7 @@ gzip -dc "${ROOT_DIR}/tools/initial_pipeline_cache.db.gz" \
     > "${TAR_STAGE}/initial_pipeline_cache.db"
 cp "${ROOT_DIR}/platforms/linux/melee.png" "${TAR_STAGE}/"
 cp "${ROOT_DIR}/platforms/linux/melee.desktop" "${TAR_STAGE}/"
+cp "${ROOT_DIR}/recomplauncher.json" "${TAR_STAGE}/"
 mkdir -p "${TAR_STAGE}/lib"
 cp -a "${BUILD_DIR}/_deps/sdl-build/"libSDL3.so* "${TAR_STAGE}/lib/"
 if [[ -n "${LIBUSB_PATH}" && -f "${LIBUSB_PATH}" ]]; then

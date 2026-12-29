@@ -11,6 +11,8 @@ A native PC port of Super Smash Bros. Melee (NTSC-U 1.02), built from
 compatibility layer with a WebGPU backend) and SDL3. Same approach as
 [dusklight](https://github.com/TwilitRealm/dusklight).
 
+<a href="https://recomplauncher.com/game/melee-pc"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 You need your own disc image. **No game data ships here.** The decompiled game
 code is not licensed and is not relicensed by this project; only the port code
 is GPL-3.0-or-later. Details under [License](#license).
@@ -178,6 +180,12 @@ low-power E-cores, using about a third of one core in total.
   `user/` directory. Existing preferences are not moved automatically; copy
   your existing data there if wanted. The install directory must be writable.
   In a macOS app bundle, the marker and `user/` go in `Contents/Resources/`.
+- Started from [RecompLauncher](https://recomplauncher.com), all of that lives
+  in the folder it names in `RECOMPLAUNCHER_DATA` (`recompdata/` in the game's
+  folder, with the shader caches in `recompdata/cache/`), and the update check
+  is off because RecompLauncher installs the releases. Existing data is not
+  moved automatically; copy it from the `melee-pc` preference directory if
+  wanted.
 - Texture packs can also go in `textures/` beside the executable; enable custom
   textures in Settings and use the F1 reload action after changing a pack.
 
@@ -242,7 +250,8 @@ per-device `.controller` files; keyboard bindings and the menu shortcut share
 | `MELEE_DSU=0\|1` | Force the DSU client off or on, overriding the launcher setting. `MELEE_DSU_SERVER=host:port` pins the server; `MELEE_DSU_INVERT_Y=1` flips stick Y; `MELEE_DSU_KEEP_GAMEPADS=1` leaves NSO GC Driver's virtual gamepad to SDL. |
 | `MELEE_SLP_DIR=<dir>` | Record every VS match, offline or netplay, as a Slippi replay `<dir>/Game_YYYYMMDDTHHMMSS.slp` (replay format 3.18.0) that Slippi Launcher, slippi-js stats, Clippi and overlays read. Only frames no rollback can change are written, so both netplay peers' files hold the same frames. Off by default. |
 | `--no-card` | Boot without a memory card. |
-| `--dvd <image>` | Explicit form of the positional disc argument. |
+| `--dvd <image>`, `--game <image>`, `--game=<image>` | Explicit forms of the positional disc argument. |
+| `--set <key>=<value>` | Change one `launcher.cfg` setting, such as `--set msaa=4`, as the Settings pages do: it is saved, and an unknown key or invalid value is ignored. Repeatable. |
 | `--version` | Print the build version and exit. |
 
 Diagnostic knobs (`MELEE_DEBUG`, `MELEE_FPS`, `MELEE_HEAP_CHECK`, the

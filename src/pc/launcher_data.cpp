@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iomanip>
 #include <memory>
+#include <random>
 #include <sstream>
 #include <vector>
 
@@ -16,14 +17,12 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #define fsync _commit
-#if defined(_MSC_VER)
-static inline int mkstemp(char* tmpl) {
-    char* name = _mktemp(tmpl);
-    if (!name)
+// mkstemp, but wide: Windows reads a char path in the ANSI code page, not as UTF-8.
+static int mkstemp(wchar_t* tmpl) {
+    if (!_wmktemp(tmpl))
         return -1;
-    return _open(name, _O_CREAT | _O_EXCL | _O_RDWR | _O_BINARY, _S_IREAD | _S_IWRITE);
+    return _wopen(tmpl, _O_CREAT | _O_EXCL | _O_RDWR | _O_BINARY, _S_IREAD | _S_IWRITE);
 }
-#endif
 #else
 #include <unistd.h>
 #endif
@@ -301,9 +300,32 @@ Verification verify_disc(
     return {VerifyState::Verified, "Verified / matches the original USA revision 2 disc."};
 }
 
-Preferences load_preferences(const std::filesystem::path& path) {
-    Preferences prefs;
-    std::ifstream file(path);
+static bool is_quoted(const std::string& value) {
+    std::istringstream in(value);
+    std::string content;
+    return value.rfind('"', 0) == 0 && in >> std::quoted(content) &&
+           in.peek() == std::istringstream::traits_type::eof();
+}
+
+std::string option_row(const std::string& key_value) {
+    // A line break would start a second row, and with it another setting.
+    if (key_value.find_first_of("\r\n") != std::string::npos)
+        return {};
+    const auto equals = key_value.find('=');
+    if (equals == std::string::npos)
+        return key_value;
+    const std::string key = key_value.substr(0, equals), value = key_value.substr(equals + 1);
+    std::ostringstream row;
+    row << key << ' ';
+    // The keys read_preferences() reads with std::quoted.
+    if ((key == "disc" || key == "net_name" || key == "net_target") && !is_quoted(value))
+        row << std::quoted(value);
+    else
+        row << value;
+    return row.str();
+}
+
+void read_preferences(std::istream& file, Preferences& prefs) {
     std::string line;
     while (std::getline(file, line)) {
         std::istringstream row(line);
@@ -419,16 +441,25 @@ Preferences load_preferences(const std::filesystem::path& path) {
             if (row >> value && std::isfinite(value) && value >= 0.0f && value <= 1.0f)
                 (key == "music_volume" ? prefs.music_volume : prefs.sfx_volume) = value;
         } else if (key == "install_id") {
-            row >> std::hex >> prefs.install_id;
+            uint64_t value;
+            if (row >> std::hex >> value)
+                prefs.install_id = value;
         }
     }
+}
+
+Preferences load_preferences(const std::filesystem::path& path) {
+    Preferences prefs;
+    std::ifstream file(path);
+    read_preferences(file, prefs);
     return prefs;
 }
 
 bool save_preferences(
     const std::filesystem::path& path, const Preferences& prefs, std::string& error) {
     // A sibling temporary file keeps replacement atomic on the preference filesystem.
-    std::string pattern = path.string() + ".XXXXXX";
+    std::filesystem::path::string_type pattern =
+        (std::filesystem::path(path) += ".XXXXXX").native();
     int fd = mkstemp(pattern.data());
     if (fd < 0) {
         error = "Could not save launcher settings: " + std::string(std::strerror(errno));
@@ -484,5 +515,17 @@ bool save_preferences(
         error = "Could not save launcher settings.";
     }
     return ok;
+}
+
+bool configure_preferences(const std::filesystem::path& path,
+    const std::vector<std::string>& option_rows, Preferences& prefs, std::string& error) {
+    const Preferences loaded = prefs = load_preferences(path);
+    for (const auto& option : option_rows) {
+        std::istringstream row(option);
+        read_preferences(row, prefs);
+    }
+    if (prefs.install_id == 0)
+        prefs.install_id = std::random_device{}() | uint64_t(std::random_device{}()) << 32 | 1;
+    return prefs == loaded || save_preferences(path, prefs, error);
 }
 }  // namespace launcher

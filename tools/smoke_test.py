@@ -121,6 +121,28 @@ CASES = [
         "require": [r"--dvd needs a disc path", r"usage: "],
     },
     {
+        "name": "cli-game-without-path",
+        "args": ["--game"],
+        "needs": "",
+        "code": 2,
+        "require": [r"--game needs a disc path", r"usage: "],
+    },
+    {
+        "name": "cli-game-missing-file",
+        "args": ["--set", "vsync=0", "--game=/nonexistent/melee.iso"],
+        "needs": "",
+        "code": 2,
+        "require": [r"cannot open disc /nonexistent/melee\.iso"],
+        "forbid": [r"unknown option"],
+    },
+    {
+        "name": "cli-set-without-value",
+        "args": ["--set", "vsync"],
+        "needs": "",
+        "code": 2,
+        "require": [r"--set needs KEY=VALUE", r"usage: "],
+    },
+    {
         "name": "cli-missing-disc",
         "args": ["/nonexistent/melee.iso"],
         "needs": "",

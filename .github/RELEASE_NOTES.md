@@ -154,6 +154,10 @@ the numbers below link there.
   `~/.local/share/melee-pc`, `%APPDATA%\melee-pc`, or
   `~/Library/Application Support/melee-pc`) loads across versions: unknown
   keys are ignored and missing keys take their defaults.
+- Started from RecompLauncher, all of these files live in the `recompdata`
+  folder inside the game's folder instead. Existing data is not moved: to keep
+  your saves, copy the contents of the `melee-pc` preference directory there
+  once.
 - Memory cards are Dolphin-compatible `.gci` files and are unchanged by this
   release.
 - Gamepad bindings now live in aurora's `input.json` next to `launcher.cfg`.

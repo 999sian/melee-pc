@@ -7,6 +7,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -625,7 +626,15 @@ bool http_download_file_curl(
 
 }  // namespace
 
+bool managed_externally() {
+    const char* launcher = std::getenv("RECOMPLAUNCHER");
+    return launcher && std::strcmp(launcher, "1") == 0;
+}
+
 void check_for_updates_async(bool include_prereleases) {
+    // Without a check no update is ever offered, so nothing can be downloaded.
+    if (managed_externally())
+        return;
     {
         std::lock_guard lock(g_updater_mutex);
         if (g_updater_state.status == Status::Checking ||

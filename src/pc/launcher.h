@@ -4,6 +4,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* Queue one launcher.cfg setting ("vsync=0") for pc_launcher_configure(). */
+void pc_launcher_set_option(const char* key_value);
 void pc_launcher_configure(AuroraConfig* config);
 /* 1: disc opened, 0: user quit, -1: launcher initialization failed. */
 int pc_launcher_run(const char* command_line_disc, SDL_Window* window);

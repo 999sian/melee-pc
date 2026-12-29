@@ -295,8 +295,10 @@ static LONG WINAPI crash_handler(EXCEPTION_POINTERS* info) {
 
 static void usage(const char* argv0) {
     fprintf(stderr,
-        "usage: %s [--no-card] [--dvd] [disc image (iso/gcm/ciso/rvz/...)]\n"
+        "usage: %s [--no-card] [--set KEY=VALUE]... [--dvd | --game]\n"
+        "       [disc image (iso/gcm/ciso/rvz/...)]\n"
         "       %s --version | --help\n"
+        "--set changes a launcher.cfg setting, as the Settings pages do.\n"
         "No disc argument opens the launcher. MELEE_BACKEND, MELEE_VSYNC, MELEE_LOG_FILE,\n"
         "MELEE_DEBUG and the other MELEE_* knobs are documented in README.md.\n",
         argv0, argv0);
@@ -491,6 +493,20 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
                 usage(argv[0]);
             }
             d = argv[++i];
+        } else if (strcmp(argv[i], "--game") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "%s: --game needs a disc path\n", argv[0]);
+                usage(argv[0]);
+            }
+            d = argv[++i];
+        } else if (strncmp(argv[i], "--game=", 7) == 0) {
+            d = argv[i] + 7;
+        } else if (strcmp(argv[i], "--set") == 0) {
+            if (i + 1 >= argc || strchr(argv[i + 1], '=') == NULL) {
+                fprintf(stderr, "%s: --set needs KEY=VALUE\n", argv[0]);
+                usage(argv[0]);
+            }
+            pc_launcher_set_option(argv[++i]);
         } else if (strcmp(argv[i], "--no-card") == 0) {
             card = false;
         } else if (strcmp(argv[i], "--version") == 0) {
@@ -513,9 +529,10 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
              * disc arrives as one from the file picker, and it is opened
              * through SDL_IOStream (`pc_open_nod_disc`, src/pc/disc_open.h);
              * `fopen` cannot open one, so probing with it rejected every
-             * disc a phone can actually hand us. */
+             * disc a phone can actually hand us. SDL also takes the UTF-8 path
+             * Windows needs, where `fopen` misses any name outside ASCII. */
             const bool uri = strncmp(d, "content://", 10) == 0;
-            FILE* f = uri ? NULL : fopen(d, "rb");
+            SDL_IOStream* f = uri ? NULL : SDL_IOFromFile(d, "rb");
             if (d[0] == '\0' || (!uri && f == NULL)) {
                 fprintf(stderr, "%s: cannot open disc %s\n", argv[0], d);
 #if defined(__ANDROID__)
@@ -531,7 +548,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
 #endif
             }
             if (f != NULL) {
-                fclose(f);
+                SDL_CloseIO(f);
             }
             disc = d;
         }
@@ -551,7 +568,13 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
 #endif
 
     char* user_path = pc_get_pref_path();
-    if (user_path == NULL) {
+    /* MELEE_CACHE_DIR: two instances on one machine (netplay testing)
+     * must not share the pipeline-cache SQLite file. */
+    const char* cache_path = getenv("MELEE_CACHE_DIR");
+    if (cache_path == NULL) {
+        cache_path = pc_get_cache_path();
+    }
+    if (user_path == NULL || cache_path == NULL) {
         fprintf(stderr, "Could not create game data directory: %s\n", SDL_GetError());
         return 1;
     }
@@ -561,9 +584,7 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
         .appName = getenv("MELEE_WINDOW_TITLE") ? getenv("MELEE_WINDOW_TITLE") : "melee-pc",
         .userPath = user_path,
         .resourcesPath = resources_path[0] != '\0' ? resources_path : NULL,
-        /* MELEE_CACHE_DIR: two instances on one machine (netplay testing)
-         * must not share the pipeline-cache SQLite file. */
-        .cachePath = getenv("MELEE_CACHE_DIR") ? getenv("MELEE_CACHE_DIR") : user_path,
+        .cachePath = cache_path,
         .msaa = 1,
         .maxTextureAnisotropy = 16,
         /* MELEE_VSYNC=0 picks Mailbox/Immediate instead of FifoRelaxed; some
