@@ -201,6 +201,14 @@ int main(int argc, char** argv) {
     assert(overridden.net_name == "BOB" && overridden.net_target.empty());
     set_option("volume=0.25");
     assert(option_row("volume=0.25") == "volume 0.25" && overridden.volume == 0.25f);
+    // A line break in the key or the value must not reach another setting.
+    for (const char* option : {"disc=a\nvsync 1", "msaa=1\nvsync 1", "vsync 1\nmsaa=1",
+             "vsync\nfullscreen=1", "msaa=1\n", "msaa=1\r", "disc=a\r\nvsync 1"})
+    {
+        const auto before = overridden;
+        set_option(option);
+        assert(option_row(option).empty() && overridden == before);
+    }
     assert(!save_preferences(dir / "missing" / "config", prefs, error));
     assert(!error.empty());
     // --set is saved at the start, without waiting for a disc.

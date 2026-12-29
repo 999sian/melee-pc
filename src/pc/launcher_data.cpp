@@ -310,6 +310,9 @@ static bool is_quoted(const std::string& value) {
 }
 
 std::string option_row(const std::string& key_value) {
+    // A line break would start a second row, and with it another setting.
+    if (key_value.find_first_of("\r\n") != std::string::npos)
+        return {};
     const auto equals = key_value.find('=');
     if (equals == std::string::npos)
         return key_value;
