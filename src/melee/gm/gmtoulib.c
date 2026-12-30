@@ -296,8 +296,14 @@ static inline void gmTournament_SetRegularCoords(s32 entry_idx, s32 slot_idx,
     s32 val1;
     s32 val2;
 
-    val1 = lbl_80473AB8[entry_idx].xC +
-           slot_idx * (lbl_80473AB8[entry_idx].x14 / (s32) x3);
+    /* PORT: Type 0 with sub-type 0 draws one vertical bracket line at xC
+     * (fn_8018C8D4), without horizontal segments. A promoted winner can
+     * occupy this entry on the next bracket screen. There is no horizontal
+     * spacing to divide by; x3 == 0 would raise x86 IDIV #DE. */
+    val1 = lbl_80473AB8[entry_idx].xC;
+    if (x3 != 0) {
+        val1 += slot_idx * (lbl_80473AB8[entry_idx].x14 / (s32) x3);
+    }
     *p3C = val1;
     *p44 = val1;
     *p34 = val1;
